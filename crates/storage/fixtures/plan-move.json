@@ -1,0 +1,51 @@
+{
+  "version": 2,
+  "id": "plan-move",
+  "operation": "move",
+  "createdAt": "2026-10-01T09:00:00.000Z",
+  "expiresAt": "2026-10-01T10:00:00.000Z",
+  "providerId": "rules",
+  "findingId": "rules:old",
+  "scopeSummary": "2 items",
+  "reversibility": "undo-from-trash",
+  "permission": "user",
+  "exactItemCount": "2",
+  "selectedBytes": "83886080",
+  "entries": [
+    {
+      "path": "L2hvbWUvZXhhbXBsZS9h",
+      "expected": {
+        "device": "66306",
+        "inode": "18446744073709551615",
+        "mountId": "29",
+        "kind": "directory",
+        "apparentBytes": "4096",
+        "modifiedNanoseconds": "1758000000123456789"
+      },
+      "reviewedBytes": "41943040",
+      "subtree": {
+        "entries": "12",
+        "digest": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+      }
+    },
+    {
+      "path": "L2L/",
+      "expected": {
+        "device": "66306",
+        "inode": "18446744073709551615",
+        "mountId": "29",
+        "kind": "symlink",
+        "apparentBytes": "4096",
+        "modifiedNanoseconds": "1758000000123456789"
+      },
+      "reviewedBytes": "41943040"
+    }
+  ],
+  "regenerationCost": "none",
+  "destination": "L23//g==",
+  "sourceDisposition": "trash",
+  "ruleHash": "5f3816269068eaa53fd736c6f73173c5d42e6c69be3efbd910ad8e2762025f2b",
+  "warnings": [
+    "careful ☃"
+  ]
+}

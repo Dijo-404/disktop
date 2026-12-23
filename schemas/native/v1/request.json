@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Dijo-404/disktop/schemas/native/v1/request.json",
-  "title": "disktop-fs request",
-  "description": "One JSON object per line on the helper's stdin. Node spawns the helper directly and never builds a shell string.",
+  "title": "disktop __engine request",
+  "description": "One JSON object per line on the helper's stdin. The client spawns the helper directly and never builds a shell string.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -451,7 +451,7 @@
           "$ref": "common.json#/$defs/decimalInteger"
         },
         "indexDirectory": {
-          "description": "Where the helper keeps its bounded index. Node owns the location; the helper is not told to guess it from the environment.",
+          "description": "Where the helper keeps its bounded index. The client owns the location; the helper is not told to guess it from the environment.",
           "$ref": "common.json#/$defs/pathBytes"
         },
         "maxIndexBytes": {
@@ -461,6 +461,10 @@
         "keepScans": {
           "description": "How many scans the index retains, newest first, including this one.",
           "$ref": "common.json#/$defs/decimalInteger"
+        },
+        "administrator": {
+          "description": "Whether this scan was started with administrator access. Absent means false.",
+          "type": "boolean"
         }
       }
     },
@@ -481,7 +485,7 @@
           "$ref": "common.json#/$defs/pathBytes"
         },
         "homeTrashDirectory": {
-          "description": "`$XDG_DATA_HOME/Trash`, so the helper can recognise this user's own Trash without taking Node's word for which directories it may empty.",
+          "description": "`$XDG_DATA_HOME/Trash`, so the helper can recognise this user's own Trash without taking the client's word for which directories it may empty.",
           "$ref": "common.json#/$defs/pathBytes"
         },
         "trashDirectories": {
@@ -559,7 +563,7 @@
       }
     },
     "journalArguments": {
-      "description": "Where Disktop keeps its durable action journal. Node owns the location for the same reason it owns the index directory: the XDG rules live in one place.",
+      "description": "Where Disktop keeps its durable action journal. The client owns the location for the same reason it owns the index directory: the XDG rules live in one place.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -795,7 +799,7 @@
       }
     },
     "managerBeginArguments": {
-      "description": "Journal a manager action's intent before anything runs: the commands Node will run, in order, and the items it reviewed. The helper never runs them.",
+      "description": "Journal a manager action's intent before anything runs: the commands the client will run, in order, and the items it reviewed. The helper never runs them.",
       "type": "object",
       "additionalProperties": false,
       "required": [

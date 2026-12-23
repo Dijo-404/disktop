@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 
-/** One YAML job or step, bounded by the next declaration at its indentation. */
 export function workflowBlock(text, header, indentation) {
   const start = text.indexOf(`${header}\n`);
   assert.ok(start >= 0, `missing workflow declaration: ${header.trim()}`);

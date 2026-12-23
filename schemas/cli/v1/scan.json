@@ -57,9 +57,9 @@
         "prunedSnapshots": {
           "$ref": "common.json#/$defs/decimalInteger"
         },
-        "elevated": {
-          "description": "Present when --sudo asked for the unreadable directories to be measured with administrator rights.",
-          "$ref": "common.json#/$defs/elevatedMeasurement"
+        "administrator": {
+          "description": "Whether the scan read with administrator access. Absent means false. A scan that wanted it and ran without it carries the warning `scan-not-administrator`.",
+          "type": "boolean"
         }
       }
     }

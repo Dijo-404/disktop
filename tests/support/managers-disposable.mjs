@@ -1,10 +1,9 @@
-/** Run one real manager gate in a disposable container; never bind a host cache. */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const images = { apt: "ubuntu:24.04", dnf: "fedora:latest", pacman: "archlinux:latest" };
@@ -74,8 +73,6 @@ async function docker(arguments_, { inherit = false, timeout = 120_000 } = {}) {
 
 let failure;
 try {
-  // The host's distro Node may use libraries absent from another image. Extract
-  // the supported official Node24 executable for a portable, common runtime.
   for (const arguments_ of [
     ["create", "--name", runtimeContainer, "node:24-bookworm"],
     ["cp", `${runtimeContainer}:/usr/local/bin/node`, join(temporary, "node")],
@@ -87,6 +84,7 @@ try {
     "run", "--rm", "--name", name,
     "--mount", `type=bind,source=${repository},target=/workspace/disktop,readonly`,
     "--mount", `type=bind,source=${join(temporary, "node")},target=/run/disktop-gate-node,readonly`,
+    "--mount", `type=bind,source=${resolve(process.env.DISKTOP_BIN ?? join(repository, "target/debug/disktop"))},target=/run/disktop-gate-bin,readonly`,
     "--workdir", "/workspace/disktop", images[manager],
     "sh", "tests/support/managers-disposable-bootstrap.sh", manager,
   ], { inherit: true, timeout: 10 * 60_000 });
@@ -96,8 +94,6 @@ try {
 } finally {
   cleaning = true;
   const errors = [];
-  // Explicit removal covers interrupted Docker clients and timeouts, as well
-  // as ordinary --rm. A missing named container is the only harmless failure.
   for (const container of [name, runtimeContainer]) {
     try {
       const removed = await docker(["rm", "--force", container], { timeout: 15_000 });

@@ -14,7 +14,6 @@ export function schemaFiles(directory) {
     .map((name) => ({ name: name.replace(/\.json$/, ""), path: join(directory, name) }));
 }
 
-/** Compile every schema in a directory as one bundle so `$ref` between them resolves. */
 export function compileBundle(directory) {
   const ajv = new AjvClass({ strict: true, allErrors: true });
   const files = schemaFiles(directory);
@@ -28,7 +27,6 @@ export function compileBundle(directory) {
   return validators;
 }
 
-/** Example files are named `<schema>.<case>.json` so each case names its schema. */
 export function exampleCases(directory) {
   return readdirSync(directory)
     .filter((name) => name.endsWith(".json"))

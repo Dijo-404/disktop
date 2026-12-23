@@ -1,62 +1,64 @@
 # Linux support matrix
 
-Status: **1.0.0 validation matrix**. Rows distinguish automated coverage,
-actual host checks and remaining unproven environments. The [validation record](release-readiness.md)
-records publication and independent registry/provenance verification on 2026-10-07, local engineering
-evidence and the release owner's 2026-10-07 decision
-to defer the remaining hardware/VM checks to testers after the initial publication.
-Deferred checks are still unvalidated. The published artifact passed the automated
-release gates and protected workflow approval; that does not validate the deferred hosts.
+This page says what Disktop needs, and what has been checked on which system.
 
-## Fixed minimums
+- **`2.0.0` is in development. No platform has been validated for it yet.** What it needs is
+  below. What CI is set up to check is below as well; a check that is set up is not a result.
+- **The results further down are from `1.0.0`**, the published version. It was a different
+  program, so they do not prove anything about `2.0.0`. The
+  [release record](release-readiness.md) has the details.
+- **Four checks were deferred to testers on 2026-10-07** by the release owner: SMART health,
+  ZFS, WSL, and manager actions other than package caches. They are still **unvalidated**, for
+  both versions.
 
-| Requirement | Minimum | Behaviour below it |
+## What 2.0.0 needs
+
+| Requirement | Minimum | Below it |
 | --- | --- | --- |
-| Node.js | 24.21.0 LTS or 26.10.0 Current, within those major lines | The CLI refuses older and unsupported majors. npm checks `engines`, but may only warn unless `engine-strict` is enabled. |
-| Linux kernel for scanning and mutation | 5.6, for `openat2` with `RESOLVE_BENEATH` and `RESOLVE_NO_MAGICLINKS` | The helper's `hello` reports `openat2` unavailable with the errno reason; scans and every mutation are refused as `unsupported-kernel`. Inventory stays available. |
-| Kernel with `openat2` present but blocked (a seccomp policy, some container runtimes) | — | Identical to the above: probed at startup, refused explicitly, never retried through an unsafe path. |
-| Architecture and libc | x86-64 or ARM64, glibc or musl | No bundled binary matches; `unsupported-architecture`, helper-backed features disabled, inventory still available. `package.json` deliberately declares no `cpu`, because npm would then refuse the install and take the inventory away too. |
-| glibc, for the glibc helper builds | 2.28 (Debian 10, RHEL 8, Ubuntu 20.04 and later) | Node 24's own Linux binaries need 2.28, so Node does not start below it. The helpers ask for no newer symbol; `scripts/build-release.mjs` refuses a build that does. |
-| musl, for the musl helper builds | any; the builds are static | Selected when Node itself runs on musl (Alpine and others). |
-| Operating system | Linux, enforced by `os` in `package.json` | Not installable. The macOS adapter boundary exists; no macOS behaviour ships in `1.0.0`. |
+| Operating system | Linux, set by `os` in `package.json` | npm does not install it. macOS is not supported. |
+| Architecture | x86-64 or ARM64 | `bin/disktop` says so and exits with status 2. `package.json` lists no `cpu`, so npm itself does not refuse. |
+| Kernel, to scan or change files | 5.6, for `openat2` | Refused as `unsupported-kernel`. Listing disks still works. The same happens when a sandbox blocks `openat2`. There is no weaker fallback. |
+| C library | none | The glibc build runs with glibc 2.28 or later. Everything else, such as Alpine or an older glibc, gets the static musl build. |
+| Node.js | not needed at runtime | npm needs Node.js to install the package. |
+| `sudo`, for an administrator scan | any version that can keep a login for a short time | An ordinary scan runs, or `--sudo` fails with `permission-denied`. |
 
-`openat2` is the hard floor because containment is what the safety rules rest on; there
-is no degraded traversal mode. See [adr/0003](adr/0003-prebuilt-binary-packaging.md) for
-binary selection and [adr/0002](adr/0002-native-helper-and-index.md) for why the helper
-owns traversal.
+The launcher checks the architecture and glibc version only. It does not check checksums.
+[ADR 0003](adr/0003-prebuilt-binary-packaging.md) has the packaging contract.
 
-## Runtime and binary targets
+## Administrator access
 
-| Component | Target | Required validation before release |
-| --- | --- | --- |
-| Node.js | 24 LTS baseline; 26 Current compatibility | CLI, TUI, reports, and packed-package smoke tests on the latest patched release of each supported line. |
-| Linux kernel | 5.6 or newer for full native scan and mutation | Probe `openat2` and action behavior. Older or restricted kernels must show explicit unsupported states. |
-| x86-64 glibc | `vendor/bin/disktop-fs-linux-x64-gnu` | Check checksum, permissions, protocol, and clean-account install. |
-| x86-64 musl | `vendor/bin/disktop-fs-linux-x64-musl` | Same checks in a musl environment. |
-| ARM64 glibc | `vendor/bin/disktop-fs-linux-arm64-gnu` | Same checks on ARM64. |
-| ARM64 musl | `vendor/bin/disktop-fs-linux-arm64-musl` | Same checks on ARM64 musl. |
-| macOS | Platform boundary only | No macOS behavior promised in Linux `1.0.0`. |
+All of these are **not validated**.
 
-The package must select a binary without running a Rust compiler during installation. If there is no matching helper or required kernel primitive, inventory and other safe read-only functions may remain available, but unsupported scans or actions must be disabled explicitly. Binary packaging and integrity checks are a publication gate.
-
-### What CI runs for each target
-
-`scripts/build-release.mjs` builds all four helpers on every push, and the publish
-workflow builds the release the same way; see [adr/0003](adr/0003-prebuilt-binary-packaging.md).
-
-| Check | Where it runs |
+| Case | What should happen |
 | --- | --- |
-| Build `--release --locked` with `cargo zigbuild`; ELF machine, interpreter, stripping, and glibc floor checked against each name; `SHA256SUMS` written and checked with `sha256sum --check --strict` | x86-64 runner, all four targets |
-| `hello` handshake: package version and a release build checksum | each glibc build on its own runner (Ubuntu 24.04) and on AlmaLinux 8 (glibc 2.28); each musl build on Alpine and on the glibc runner |
-| Package smoke test: allowlist, modes, checksums, global install and `npm exec` with a throwaway home and npm cache, `--help`, `--version`, `--json`, `devices --json`, a scan through the packaged helper, and refusal of a tampered helper or `SHA256SUMS` | Node 24 and 26 on x86-64 and ARM64 runners (glibc builds); `node:24-alpine` on x86-64 and ARM64 (musl builds); Ubuntu, Fedora, and Arch containers |
-| The published artifact | the same smoke test on the one released tarball: x86-64 glibc in the build job, then ARM64 glibc and x86-64 and ARM64 musl, each checked by SHA-256 first |
+| `sudo` with a password | One prompt, then a complete scan. |
+| An account that needs no password | No prompt for a scan. The TUI asks for a typed `yes` before a change. |
+| No `sudo`, or an account that may not use it | An ordinary scan with `scan-not-administrator`. The TUI asks for a typed `yes` before a change. |
+| `sudo` set to keep no login (`timestamp_timeout=0`, or one login per process) | Administrator scans from the TUI are unavailable, with that reason. |
+| `sudo-rs` | Not known. |
+| FUSE and NFS mounts that refuse root | FUSE should work, because the scan runs with your user ID. NFS may still refuse. |
+| Btrfs snapshots | Listed, not counted, with `snapshot-not-counted`. |
 
-Locally, `npm run test:package` runs the same smoke test once `vendor/bin/` holds this
-machine's helper (`node scripts/build-release.mjs --target host`).
+## What CI is set up to check for 2.0.0
 
-Node 24 remains the [LTS baseline](https://nodejs.org/en/about/previous-releases). Security fixes are issued on maintained release lines, including [the July 2026 fixes for both 24.x and 26.x](https://nodejs.org/en/blog/vulnerability/july-2026-security-releases), so a newer major alone is not a security update. The minimum versions above include the published fixes available on 2026-09-30; users should keep their chosen supported line at its latest security release. Node 25 is end of life and is not a supported runtime.
+`scripts/build-release.mjs` builds all four executables. The publish workflow builds them the
+same way.
 
-## Linux distribution test targets
+| Check | Where |
+| --- | --- |
+| `disktop-linux-x64-gnu`, `disktop-linux-x64-musl`, `disktop-linux-arm64-gnu` and `disktop-linux-arm64-musl` build, match their names, and match `SHA256SUMS` | x86-64 runner |
+| Each executable starts and reports the right version | its own architecture: Ubuntu 24.04, AlmaLinux 8 (glibc 2.28) and Alpine |
+| The launcher picks a working executable | the same three systems |
+| The package holds only allowed files, installs, and scans | Node.js 24 and 26 for npm, on x86-64 and ARM64; Alpine; Ubuntu, Fedora and Arch containers |
+| Full disk, full journal, read-only source, and moves between disks | a private container, with no skipped cases |
+| Real apt, DNF5 and pacman cache cleanup | disposable containers |
+
+CI does not run an administrator scan through a real `sudo`.
+
+## Results from 1.0.0: distributions
+
+These are the recorded results of the published version. "Helper" is the separate Rust program
+it used.
 
 | Environment | Planned checks | Current status |
 | --- | --- | --- |
@@ -64,12 +66,12 @@ Node 24 remains the [LTS baseline](https://nodejs.org/en/about/previous-releases
 | Fedora | rpm/dnf adapters and Linux integration tests in container or VM. | CI container (`fedora:latest`): the same checks, including dnf cache discovery and kernel preview. Actual DNF5 cache cleanup passed through the real reviewed pipeline on Fedora 44; old-kernel removal remains unproven. |
 | Arch | pacman adapter and Linux integration tests in container or VM. | CI container (`archlinux:latest`): the same checks, including pacman cache discovery. Actual pacman cache cleanup passed through the real reviewed pipeline in a disposable Arch container. |
 | Host or VM with systemd and representative mounts | User timer, scoped privilege, mount topology, SMART where hardware permits, Btrfs/ZFS where available. | Partly, on one Arch host (kernel 6.18, util-linux 2.42): Btrfs on LUKS with six subvolume mounts scanned as one filesystem (291 GiB of 331 GiB used found, the rest unreadable to the user or shared between files), a FAT `/boot` and the pseudo filesystems refused, an unmounted NTFS partition and a locked LUKS drive listed, and the read-only measurement as root through pkexec's desktop dialog (583 unreadable directories, 55.9 GiB). The current timer and mount-fault checks are recorded below. Non-cache privileged manager cleanup, SMART health and ZFS remain unvalidated. |
-| WSL | Detect Windows mounts and exclude `/mnt/c` by default; explicit path selection after setting `exclude_windows_mounts = false` in the `[scan]` section of `config.toml`. | Not validated. |
+| WSL | Detect Windows mounts and exclude `/mnt/c` by default; naming the path scans it, and `exclude_windows_mounts = false` in the `[scan]` section of `config.toml` stops leaving it out. | Not validated. |
 | tmux and SSH terminal | 80×24 layout, mouse fallback, `NO_COLOR`, ASCII rendering, and terminal restoration. | tmux drew at 80×24, handled resize and below-minimum states, and restored the shell screen. A real rootless loopback SSH server passed ASCII/NO_COLOR output and quit/SIGINT restoration, including exact stty state. Mouse input is exercised by PTY tests; mouse through a remote SSH/tmux chain remains unproven. |
 
 Containers cannot prove hardware health, real mount behavior, privilege prompts, or terminal behavior for every host. Those cases need a host or VM check before a support claim is made. Linux distribution names above describe the CI targets, not a complete compatibility list.
 
-## Manager adapters and what was checked
+## Results from 1.0.0: manager adapters
 
 | Adapter | Distribution | Checked here |
 | --- | --- | --- |
@@ -106,7 +108,7 @@ mappings reported permission denial and incomplete discovery safely, without cla
 health or widening privileges. Earlier read-only scoped `du`/pkexec and Btrfs
 host results above remain evidence for those narrower behaviors.
 
-## Optional dependency behavior
+## Optional tools
 
 | Dependency | Feature area | If absent or denied |
 | --- | --- | --- |
@@ -117,9 +119,9 @@ host results above remain evidence for those narrower behaviors.
 | Docker/Podman | Container footprint and cleanup | Disable the affected manager action; never delete its storage directly. |
 | `btrfs`, `zfs` | Subvolume and snapshot listing | A machine without them is a machine without them, not an incomplete reading; a denial is reported and makes the result incomplete. |
 | `notify-send`, systemd user instance | Opt-in desktop alert timer | CLI alert check remains usable; notification/timer capability is separate. |
-| `sudo` or `pkexec` | Reviewed privileged manager action | Refuse that action when scoped elevation cannot run. Never elevate the whole npm process. |
+| `sudo` or `pkexec` | Reviewed privileged manager action | Refuse that action when scoped elevation cannot run. Disktop itself never runs as root for it. |
 
-Network and removable mounts are shown in inventory but scanned only on explicit selection. Scans stay on one filesystem by default, which includes that filesystem's other subvolume mounts below the root (Btrfs `/home` under `/`); unmounted data partitions and locked encrypted containers are listed with their size and no usage. Permission-denied paths and optional-tool gaps must remain visible in TUI and JSON. A successful read-only inventory does not imply that cleanup is supported on the same host.
+Network and removable mounts are shown in the disk list. "Everything on this computer" leaves them out and says so; choose one to scan it. Scans stay on one filesystem by default, which includes that filesystem's other subvolume mounts below the root (Btrfs `/home` under `/`); unmounted data partitions and locked encrypted containers are listed with their size and no usage. Permission-denied paths and optional-tool gaps must remain visible in TUI and JSON. A successful read-only inventory does not imply that cleanup is supported on the same host.
 
 Crash cleanup uses filesystem birth time to distinguish recycled staging inodes.
 On a filesystem that does not report it through `statx`, a partial output whose

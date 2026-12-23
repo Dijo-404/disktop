@@ -1,8 +1,17 @@
 # CLI contract
 
-Status: implemented `1.0.0` command surface. Every command the parser declares is implemented: `devices`, the `--json` dashboard, `alerts check`, `scan`, `explore`, `snapshots list|diff`, `clean`, `clean plan`, `clean apply`, `history`, `undo`, `find duplicates|stale|empty|broken`, `timer install|uninstall`, `report`, and `completion bash|zsh|fish`. The JSON output contract in [`schemas/cli/v1/`](../schemas/cli/v1/) is normative and is validated by `tests/contract/cli-schema.test.mjs` against examples and by `tests/integration/cli-output.test.mjs` against what the CLI actually writes on a running host. The parser, the generated help, and the generated completions are normative. See [PLAN.md](../PLAN.md#cli-and-outputs).
+This is the command surface of `2.0.0`, which is not released yet. The parser in
+`crates/cli/src/parser.rs` defines every command and option once, and `--help` and the
+shell completions are generated from it. The JSON output is defined by the schemas in
+[`schemas/cli/v1/`](../schemas/cli/v1/). `tests/contract/cli-schema.test.mjs` checks the
+schema examples, and `tests/integration/cli-output.test.mjs` checks what the CLI writes on
+a running host. See [PLAN.md](../PLAN.md#cli-and-outputs).
 
-## What works today
+The **engine** is the part of Disktop that walks directories, keeps the index and changes
+files. It is the same executable, started as `disktop __engine`. That mode is internal: it
+is not in the help and takes no input from people.
+
+## Commands
 
 | Command | Behaviour |
 | --- | --- |
@@ -10,8 +19,8 @@ Status: implemented `1.0.0` command surface. Every command the parser declares i
 | `disktop --json` | One `dashboard.json` envelope: capability, filesystems, and alerts. |
 | `disktop devices [--json]` | All connected persistent disks (including separate SSDs, USB storage, memory cards and optical drives), their partitions and logical volumes (`volumes`), and every readable mounted filesystem. Firmware, recovery, reserved, swap and partitions with unknown filesystem signatures remain visible. RAID/LVM volumes name every backing disk. Usage is unknown without a readable mount; nothing is mounted or unlocked automatically. The legacy `unmounted` array remains the data-only subset. |
 | `disktop alerts check [--threshold PERCENT] [--notify] [--json]` | Space and inode thresholds. Exits `1` when one is reached. `--notify`, or `alerts.notify` in the configuration, also sends one desktop notification; one that could not be sent is a warning and never changes the exit status. |
-| `disktop scan [PATH] [--json]` | Walks `PATH` (the working directory by default) through the helper, writes the detailed index, and saves a snapshot. `--accounting allocated\|apparent`, `--cross-filesystems`, `--throttle RATE`, `--max-depth DEPTH`, `--sudo`. Ctrl+C stops it at a directory boundary and still reports what was measured. |
-| `disktop explore [PATH] [--json]` | One page of `PATH` and everything below it, from the most recent scan covering it. `--sort`, `--order`, `--kind`, `--min-size`, `--max-size`, `--ext`, `--name`, `--older-than DAYS`, `--limit`, `--cursor`, `--type-totals`, `--owners`. |
+| `disktop scan [PATH] [--json]` | Walks `PATH` (the working directory by default), writes the detailed index, and saves a snapshot. `--accounting allocated\|apparent`, `--cross-filesystems`, `--throttle RATE`, `--max-depth DEPTH`, `--sudo`, `--no-sudo`. See [Administrator scan](#administrator-scan). Ctrl+C stops it at a directory boundary and still reports what was measured. |
+| `disktop explore [PATH] [--json]` | One page of `PATH` and everything below it, from the most recent scan covering it. `--sort`, `--order`, `--kind`, `--min-size`, `--max-size`, `--ext`, `--name`, `--older-than DAYS`, `--limit`, `--cursor`, `--type-totals`, `--owners`. A cursor from an earlier scan can be refused as an input error; start the listing again without it. |
 | `disktop snapshots list\|diff [--json]` | Lists saved snapshots, or compares two of them (`--from`, `--to`; the two most recent by default). |
 | `disktop clean [--json]` | Lists what every detector found, and changes nothing. `--dry-run` is accepted and redundant. `--category CATEGORY` narrows the list, `--limit COUNT` shortens it, and `--no-sizes` skips footprint measurement; known stat or manager-reported sizes remain available. |
 | `disktop clean plan [FINDING_ID] [--path PATH] [--operation trash\|permanent\|empty-trash\|move\|compress\|hardlink\|manager] [--json]` | Reviews one finding or path into a stored, expiring plan. Changes nothing. `--operation empty-trash` needs no subject and can name only this user's own Trash. A `managers:` finding is planned as a manager action without naming the operation. |
@@ -21,23 +30,65 @@ Status: implemented `1.0.0` command surface. Every command the parser declares i
 | `disktop undo ACTION_ID --yes [--json]` | Puts back what one Trash action moved. |
 | `disktop report --format json\|csv\|html [--output FILE] [--path PATH] [--limit COUNT] [--findings] [--json]` | One standalone report: capacity, and optionally a stored scan and what the detectors found. Written to stdout, or to a new file that is never put over an existing one. See [Reports](#reports). |
 | `disktop completion bash\|zsh\|fish` | Prints a completion script generated from the same command table the parser reads. See [Shell completions](#shell-completions). |
-| `disktop find empty\|broken [--path PATH] [--limit COUNT] [--json]` | Empty directories and dangling symlinks, read out of the most recent scan covering the path. |
+| `disktop find empty\|broken [--path PATH] [--limit COUNT] [--cursor CURSOR] [--json]` | Empty directories and dangling symlinks, read out of the most recent scan covering the path. |
 | `disktop find duplicates [--path PATH] [--min-size SIZE] [--keep oldest\|newest\|in-path] [--keep-under PATH] [--limit COUNT] [--json]` | Groups of files holding the same bytes, with the copy a keep rule would keep. Reads content; changes nothing. |
-| `disktop find stale [--path PATH] [--older-than DAYS] [--limit COUNT] [--json]` | Files not modified for a threshold, with a statement of what that measures on this mount. |
+| `disktop find stale [--path PATH] [--older-than DAYS] [--limit COUNT] [--cursor CURSOR] [--json]` | Files not modified for a threshold, with a statement of what that measures on this mount. |
 | `disktop --units iec\|si` | Switches human-readable units. Byte values in JSON never change. |
-| `disktop --help`, `disktop --version` | Generated from the one command table in `src/cli/parser.ts`. |
-
-A command declared in the table before it is built is marked `[planned]` in the help, parses and validates its options, and then refuses with `not-implemented` and exit `2`, in the same envelope shape a working command uses. None is at present.
+| `disktop --help`, `disktop --version` | Generated from the one command table in `crates/cli/src/parser.rs`. |
 
 ## Scanning, exploring, and growth
 
-`scan` does not delete or move anything. It walks the tree through the Rust helper, which opens every directory with `openat2` containment: it never follows a symlink, and without `--cross-filesystems` it stays on the filesystem the root is on. That filesystem includes its other mounts below the root that show a part of it nothing else in the scan reaches — Btrfs subvolumes mounted at `/home`, `/var/log`, or `/.snapshots` are the common case, and a scan of `/` that stopped at them would account for a fraction of what `df` reports as used. A mount of a different filesystem (`/boot`, `/proc`, a USB disk) is refused, and so is a bind mount repeating a tree the scan already reaches, so nothing is counted twice; each refused mount is listed in `excludedMounts` with a warning saying which of the two it was. A directory it cannot open is counted and named, never treated as empty, and any scan that missed something reports `complete: false` with at least one warning.
+`scan` does not delete or move anything. The engine opens every directory with `openat2`
+containment and never follows a symlink.
 
-`--sudo` then measures the directories the scan could not read, with administrator rights: the system's own root-owned `du` runs read-only through `pkexec` (a desktop password dialog) or `sudo` (a password prompt on the terminal), with fixed flags and the absolute paths as its only arguments. This `--sudo` step elevates only the system `du`; the normal CLI and helper stay unprivileged. The sizes are kept beside the scan, one level deep, and are never added into its totals; the scan stays `incomplete` because the index still cannot browse inside those directories. `scan --json` reports them under `elevated` (`common.json#/$defs/elevatedMeasurement`); a refused or cancelled password prompt is `status: "denied"`, and a machine where nothing can ask for administrator rights is `unavailable`. `explore` and `report` show the measured sizes where they apply, and the TUI does the same from Explore with `A`.
+Without `--cross-filesystems` a scan stays on the filesystem its root is on. That
+filesystem can have other mounts below the root, such as the Btrfs subvolumes `/home` and
+`/var/log`. They are scanned too, when nothing else in the scan reaches them. Two kinds of
+mount are left out: a different filesystem (`/boot`, `/proc`, a USB disk), and a bind mount
+that repeats a tree the scan already reaches. Each one is listed in `excludedMounts`.
+With `--cross-filesystems` only the repeats are left out.
 
-On WSL, `/mnt/c` and `/mnt/wsl` are excluded by default, even when named as the scan
-root. Naming a path or adding `--cross-filesystems` does not override excludes.
-To scan a selected Windows directory, set this in
+A directory the scan could not open is counted and named, never treated as empty. A scan
+that missed something reports `complete: false` with at least one warning.
+
+### Administrator scan
+
+An ordinary user cannot read every directory. An administrator scan can. Disktop starts its
+own engine through `sudo`. Before the engine reads any input it becomes your user again and
+keeps one right, `CAP_DAC_READ_SEARCH`: it may read any file and enter any directory. It
+cannot write or delete anything you could not. In this mode it accepts only a scan.
+[adr/0008](adr/0008-native-rust-and-administrator-scans.md) explains the design and its
+remaining risk.
+
+| Option | What happens |
+| --- | --- |
+| neither | In a terminal, Disktop asks for your `sudo` password when it is needed. You get three tries, and Enter alone declines. With `--json`, in a pipe or in a script, nothing is asked and the scan runs as you. `[scan] administrator = "never"` turns the question off. |
+| `--sudo` | The scan must run as administrator. If it cannot, the command fails with `permission-denied` and exit `2`. Without a terminal it needs a `sudo` ticket that is already valid, or an account that needs no password. |
+| `--no-sudo` | Never asks. The scan runs as you. |
+
+`--sudo` and `--no-sudo` together are refused. When you gave neither and administrator
+access is refused or unavailable, the scan still runs as you, with the warning
+`scan-not-administrator`.
+
+An administrator scan writes the same index as any other, so `explore`, `find`, `report`
+and the terminal UI show protected directories like the rest. The index belongs to your
+account and is as private as your own files. It then holds the names and sizes of files
+that only root could list.
+
+Btrfs snapshots share their data with the original. An administrator scan can enter all of
+them, which would count the same space again. So it lists a snapshot below the scan root
+and does not count it, and the warning `snapshot-not-counted` says how many there were. An
+ordinary nested subvolume is counted. To see the size of a snapshot, scan it on its own.
+
+### Excludes
+
+`scan.excludes` in [config.example.toml](config.example.toml) lists the paths a scan leaves
+out. An exclude that is the path you scan, or that contains it, does not apply to that
+scan. `/run` is excluded by default, and `disktop scan /run/media/you/disk` still works.
+
+On WSL, `/mnt/c` and `/mnt/wsl` are excluded by default too, so a scan of `/` leaves them
+out. Name the path to scan it: `disktop scan /mnt/c/path/to/test-directory --json`. To
+include Windows files in wider scans, set this in
 `$XDG_CONFIG_HOME/disktop/config.toml` (normally `~/.config/disktop/config.toml`):
 
 ```toml
@@ -45,19 +96,40 @@ To scan a selected Windows directory, set this in
 exclude_windows_mounts = false
 ```
 
-Then use `disktop scan /mnt/c/path/to/test-directory --json`. Other configured
-excludes still apply. The WSL diagnostic offers no Windows cleanup; actual WSL
-validation remains [tester follow-up](tester-guide.md#wsl).
+The WSL diagnostic offers no Windows cleanup. WSL is not validated yet; see the
+[tester guide](tester-guide.md#wsl).
 
-Bytes are counted once per inode. A second hardlink to an inode the scan already counted is listed with `shared: true`, and its bytes are reported as `sharedBytes` rather than added to the totals, because deleting that path frees nothing.
+### What is counted
+
+Bytes are counted once per inode. A second hardlink to an inode the scan already counted is listed with `shared: true`, and its bytes are reported as `sharedBytes` rather than added to the totals, because deleting that path frees nothing. A scan with several roots counts a directory once, even when one root contains another.
 
 A directory's `allocatedBytes` and `apparentBytes` are the totals for its whole subtree; a file's are its own. Per-extension totals cover regular files only, for the same reason: adding directory rows to them would count the same bytes twice.
 
-`explore` never scans. It reads the index a previous `scan` wrote, and the path narrows the listing to that directory and everything below it, so exploring `~/Downloads` after scanning `~` answers about Downloads. If no stored scan reaches the path — none has a root above it, or every one that does stayed out of a mount or exclude between the two — it says so and names the command that would produce one. A directory the scan never went inside is listed with `?` for its size and says why (`another mount, not scanned`, or `unreadable, size unknown`), or with its size measured as root when `--sudo` measured it; its own few bytes are never printed as though it were nearly empty.
+### Reading a stored scan
 
-A scan of a tree with many unreadable directories reports every one of them in `inaccessibleDirectories`, but lists at most a few hundred individually and then summarises the rest as a `warnings-truncated` warning giving the count per code. Nothing is hidden; the list is bounded so that the output, the index, and every stored snapshot do not grow with the filesystem.
+`explore` never scans. It reads the index a previous `scan` wrote. The path narrows the listing to that directory and everything below it, so exploring `~/Downloads` after scanning `~` answers about Downloads. If no stored scan reaches the path, it says so and names the command that would produce one. A scan does not reach a path when no root is above it, or when a mount or exclude it left out lies between the two.
 
-`snapshots diff` compares two snapshots only when they measured the same thing: same roots, same excludes, same accounting mode, same mount policy, same depth limit, and the same filesystems — the ones the walk actually read, which is not the same as the ones the roots sit on once a scan is allowed to cross a mount. The comparison reports the column the scan measured, so an apparent-accounting history shows apparent growth; a sparse image that grows by gigabytes without allocating a block is exactly why that matters. Anything else is refused, because subtracting a scan that excluded a directory from one that did not produces a number indistinguishable from real growth. A diff is marked `uncertain` whenever either scan was partial or a directory appears on only one side, since that is also what a rename looks like.
+A directory the scan did not enter has no size of its own. The text output shows `?` and the reason. JSON gives the reason in `notEntered`:
+
+| `notEntered` | Text | Why |
+| --- | --- | --- |
+| `permission` | `unreadable, size unknown` | You may not read it. An administrator scan can. |
+| `other-filesystem` | `another mount, not scanned` | It is on another filesystem, or it repeats a tree already counted. |
+| `snapshot` | `snapshot, not counted` | A Btrfs snapshot during an administrator scan. |
+| `depth` | `below the depth limit, size unknown` | `--max-depth` stopped above it. |
+| `excluded` | `excluded, not scanned` | An exclude names it. |
+| `changed` | `changed during the scan, size unknown` | It was moved or replaced while the scan ran. |
+| `error` | `could not be read, size unknown` | Reading it failed. |
+
+`notEntered` is absent for a directory that was entered, and in scans stored before `2.0.0`.
+
+A scan of a tree with many unreadable directories reports every one of them in `inaccessibleDirectories`. It lists at most 256 warnings and then adds one `warnings-truncated` warning per code with the number left out. The list is bounded so that the output, the index and every stored snapshot do not grow with the filesystem.
+
+### Comparing two scans
+
+`snapshots diff` compares two snapshots only when they measured the same thing: the same roots, excludes, accounting mode, mount policy, depth limit and filesystems, and the same administrator access. A snapshot's scope says `administrator: true` for an administrator scan; absent means it ran as the ordinary user. Anything else is refused, because the difference between two scopes looks exactly like growth.
+
+The comparison uses the column the scan measured, so an apparent-accounting history shows apparent growth. A sparse image can grow by gigabytes without allocating a block. A diff is marked `uncertain` when either scan was partial, or when a directory appears on only one side, since that is also what a rename looks like.
 
 ### Comparing against `du`
 
@@ -73,7 +145,7 @@ Apparent bytes are not comparable against `du`. `du --apparent-size` leaves the 
 disktop                                      Open the TUI
 disktop --json                               Dashboard without a TTY
 disktop devices --json
-disktop scan [PATH] --accounting allocated|apparent --cross-filesystems --sudo --json
+disktop scan [PATH] --accounting allocated|apparent --cross-filesystems --sudo|--no-sudo --json
 disktop explore [PATH] --sort allocated --min-size 1GiB --ext log --json
 disktop find duplicates|stale|empty|broken [--path PATH] --json
 disktop snapshots list|diff --json
@@ -90,7 +162,7 @@ disktop timer install|uninstall
 disktop completion bash|zsh|fish
 ```
 
-The parser in `src/cli/parser.ts` defines commands and options once, and drives help plus completions. The CLI and TUI invoke the same application use cases. Any command that scans shows progress on stderr, and only when stderr is a terminal: redirected into a log or a pipe, a carriage-return progress line is noise, and `--json` never draws one. It can be cancelled, and reports an incomplete result when it could not inspect the full selected scope. Disktop does not use an interactive prompt when `--json` is requested or stdout is not a TTY.
+The CLI and TUI invoke the same application services. Any command that scans shows progress on stderr, and only when stderr is a terminal: redirected into a log or a pipe, a carriage-return progress line is noise, and `--json` never draws one. It can be cancelled, and reports an incomplete result when it could not inspect the full selected scope. Disktop never offers a prompt when `--json` is requested or stdout is not a terminal. Only an explicit `--sudo` can still make `sudo` ask, on a terminal.
 
 ## Listing what was found
 
@@ -120,7 +192,7 @@ A directory above that bound produces an explicit warning and an incomplete resu
 never a sampled count presented as exact. Package-cache discovery also inspects at
 most 10,000 entries across all of a manager's cache directories. An affected manager
 preview is refused when either bound is exceeded.
-Use `scan` and `explore` for larger directories; their native index streams entries
+Use `scan` and `explore` for larger directories; the engine's index streams entries
 without this discovery limit.
 
 Ctrl+C stops discovery at the next detector boundary. `clean` writes nothing
@@ -130,9 +202,9 @@ spinner and Esc to stop it.
 
 ## Reviewed actions
 
-`clean --dry-run` lists eligible findings and actions. `clean plan` creates an expiring immutable plan for a finding or explicitly selected path. The plan contains its operation, scope, exact or estimated totals, warnings, reversibility, and required permission. Move and compression plans will also fix the destination and whether the original source goes to Trash or is permanently removed. Large manifests remain disk-backed.
+`clean --dry-run` lists eligible findings and actions. `clean plan` creates an expiring immutable plan for a finding or explicitly selected path. The plan contains its operation, scope, exact or estimated totals, warnings, reversibility, and required permission. Move and compression plans also fix the destination and whether the original source goes to Trash or is permanently removed. Large manifests remain disk-backed.
 
-`clean apply PLAN_ID --yes` applies the already-reviewed operation after live revalidation. `--yes` does not skip planning. `--permanent` only acknowledges a plan that already contains irreversible removal; applying it to a Trash plan is refused rather than taken as an upgrade. CLI cleanup defaults to dry-run. `undo` uses the action journal and refuses destination collisions or changed outputs. Manager actions will expose estimated or unknown scope honestly when a manager cannot preview exact counts.
+`clean apply PLAN_ID --yes` applies the already-reviewed operation after live revalidation. `--yes` does not skip planning. `--permanent` only acknowledges a plan that already contains irreversible removal; applying it to a Trash plan is refused rather than taken as an upgrade. CLI cleanup defaults to dry-run. `undo` uses the action journal and refuses destination collisions or changed outputs. Manager actions label a count `estimated` or `unknown` when the manager cannot say it exactly.
 
 A plan expires: past `expiresAt` it describes a filesystem that may have moved on, and
 applying it is refused rather than retried against whatever is there now. The expiry
@@ -167,7 +239,7 @@ freeing the replaced copy's bytes. It is irreversible, so it needs `--permanent`
 time like any other irreversible plan. From an explicit path it takes a pair: `--path` is
 the copy that survives and `--replace PATH` is the copy that becomes a name for it. The
 plan records which one is kept rather than leaving it to the order of its entries. Before
-anything is linked, the helper reads both files in full and refuses unless they hold
+anything is linked, the engine reads both files in full and refuses unless they hold
 exactly the same bytes, and refuses again if their owner, group, or permissions differ —
 one inode has one set of those, and linking would silently change the replaced file's.
 
@@ -194,7 +266,7 @@ what you confirmed was the selection the old rule described. See
 
 Planning by `FINDING_ID` rediscovers first, so it takes as long as `disktop clean`
 does. Planning `--path` does not. A path whose bytes are not valid UTF-8 cannot be
-given as `--path`, because process arguments are UTF-8; such a path is still
+given as `--path`, because Disktop refuses an argument that is not UTF-8; such a path is still
 discovered, planned from its finding, moved, and restored byte for byte.
 
 ## Finding empty directories and broken links
@@ -204,6 +276,7 @@ The walk counted each directory's entries as it read them and asked once per sym
 whether its target resolved, so both answers are already in the index. A directory the
 scan could not open carries no child count at all and therefore never answers a search
 for empty ones — "nobody looked" and "nothing is there" are different answers.
+
 ## Finding stale files
 
 The question people ask is "what have I not opened in six months?" and on a normal
@@ -255,7 +328,7 @@ reclaimable total. It never falls back to another rule — somebody who asked to
 what is under `~/Pictures` is not asking to keep the oldest instead.
 
 The digests group candidates and authorise nothing. Acting on a group goes through
-`clean plan` and `clean apply` like everything else, and the helper re-opens both files
+`clean plan` and `clean apply` like everything else, and the engine re-opens both files
 and compares them byte for byte before it touches either. See
 [adr/0006](adr/0006-content-identity-and-archive-dependencies.md).
 
@@ -288,9 +361,7 @@ A report has up to three sections, and each one says whether it is complete:
   (`children`, which do not overlap and so add up to the path's size), the largest files
   anywhere under it (`largestFiles`), and every entry under it (`entries`, where a
   directory is ranked beside its own ancestors), with the bytes per file extension under
-  it. Unreadable directories under the path that were measured as root afterwards
-  (`scan --sudo`, or `A` in the TUI) are listed under `elevated`, never added to the
-  totals. A scan that stayed out of a mount or exclude between its root and the path does
+  it. A scan that stayed out of a mount or exclude between its root and the path does
   not count as reaching it. The totals are the whole scan's; the entries and type totals are
   the path's. Without `--path` there is no scan section, and the report says so: the
   working directory is never assumed, so a report run from a timer or a script does not
@@ -382,8 +453,7 @@ a spreadsheet may display a large one rounded, and the file still holds it exact
 | `scan` | included scan | `id` (scan), `kind` (accounting), path (the `--path`), `allocated_bytes`, `apparent_bytes`, `shared_bytes` (whole scan), `entries` (scanned), `modified_at` (when scanned), `status`, `detail` |
 | `scan-root`, `excluded-mount` | root of the scan, mount it did not enter | `id` (scan), path |
 | `child`, `largest-file` | entry directly inside the path; largest file under it | `id`, `kind`, path, `allocated_bytes`, `apparent_bytes` (both empty with `status` `not-entered` for a directory the scan never went inside), `entries`, `modified_at`, `status` |
-| `measured-as-root` | unreadable directory measured afterwards with administrator rights | `id` (scan), path, `size_bytes`, `size_basis`, `modified_at` (when measured), `detail` |
-| `entry` | listed entry, largest first | `id`, `kind`, path, `allocated_bytes`, `apparent_bytes`, `entries` (a directory's children), `modified_at`, `status` (`shared-hardlink`, `broken-symlink`) |
+| `entry` | listed entry, largest first | `id`, `kind`, path, `allocated_bytes`, `apparent_bytes` (both empty with `status` `not-entered`, as above), `entries` (a directory's children), `modified_at`, `status` (`shared-hardlink`, `broken-symlink`) |
 | `entry-limit` | listing cut at `--limit` | `entries` (the limit), `detail` |
 | `type-total` | file extension, `id` empty for none | `id`, `allocated_bytes`, `apparent_bytes`, `entries` |
 | `finding` | finding | `id`, `kind` (category), `size_bytes`, `size_basis`, `entries` (paths), `status` (capability), `detail` |
@@ -431,7 +501,7 @@ rather than a size.
 ## Shell completions
 
 `disktop completion bash|zsh|fish` prints a completion script to stdout and installs
-nothing. The script is generated from the command table in `src/cli/parser.ts` — the
+nothing. The script is generated from the command table in `crates/cli/src/parser.rs` — the
 same table the parser validates against and the help is rendered from — so it offers
 exactly the commands, subcommand words, options, and option values this version
 accepts. It completes:
@@ -498,21 +568,21 @@ fish loads it the next time `disktop` is completed.
 | --- | --- |
 | `0` | Requested operation completed. |
 | `1` | `alerts check` reached its capacity or inode threshold. |
-| `2` | Invalid input, unavailable capability, permission failure, an unimplemented command, or another operational error. |
+| `2` | Invalid input, unavailable capability, permission failure, or another operational error. |
 | `3` | Scan or action ended incomplete, including partial results. |
 | `130` | Interrupted: Ctrl+C, SIGTERM, or a hangup stopped the command before it finished. |
 
-Ctrl+C asks `scan`, `clean`, `clean plan`, `clean apply`, `undo`, and `find` to stop at their next safe boundary — a directory, a detector, an item. Each still reports and journals what it did, marked incomplete with a warning, and exits `130`; with `--json` that partial result is the envelope, with `exitCode: 130`. A command interrupted before it had any result is an error envelope whose failure code is `cancelled`, also exit `130`. A command that had already finished everything when the interrupt landed reports `complete` and exits `0`, because nothing was left undone. A second Ctrl+C does not abandon the item in progress, which is the one moment a record could stop matching the disk; it says the command is already stopping. SIGTERM and SIGHUP are handled the same way.
+Ctrl+C asks `scan`, `explore`, `clean`, `clean plan`, `clean apply`, `undo`, `find`, and `report` to stop at their next safe boundary — a directory, a detector, an item. Each still reports and journals what it did, marked incomplete with a warning, and exits `130`; with `--json` that partial result is the envelope, with `exitCode: 130`. A command interrupted before it had any result is an error envelope whose failure code is `cancelled`, also exit `130`. A command that had already finished everything when the interrupt landed reports `complete` and exits `0`, because nothing was left undone. A second Ctrl+C does not abandon the item in progress, which is the one moment a record could stop matching the disk; it says the command is still stopping. SIGTERM and SIGHUP are handled the same way.
 
-`--help`, `--version`, and a command line that does not parse are answered from the command table before anything else runs: no configuration is read and, as root, the install is not inspected, so help is available even where every real command would refuse to start. An empty value or operand (`--path=`, or `--path "$UNSET"`) is refused rather than resolved to the working directory, a value option given twice is refused rather than letting one silently win, and an argument holding bytes that are not UTF-8 is refused because Node has already replaced them and the path it would name is not the one typed. A refused command line exits `2` with its reason on stderr and nothing on stdout; with `--json` the reason is instead one `invalid-input` error envelope on stdout. Anything a command did not expect is reported as one sanitized line (or one `internal-error` envelope) and exit `2`, never as a stack trace.
+`--help`, `--version`, and a command line that does not parse are answered from the command table before anything else runs: no configuration is read and, as root, the install is not inspected, so help is available even where every real command would refuse to start. An empty value or operand (`--path=`, or `--path "$UNSET"`) is refused rather than resolved to the working directory, a value option given twice is refused rather than letting one silently win, and an argument holding bytes that are not UTF-8 is refused because Disktop cannot tell what it named. A refused command line exits `2` with its reason on stderr and nothing on stdout; with `--json` the reason is instead one `invalid-input` error envelope on stdout. Anything a command did not expect is reported as one sanitized line (or one `internal-error` envelope) and exit `2`, never as a stack trace.
 
 A reader that stops early — `disktop devices | head -1` — is not an error: the rest of the output is dropped, the command finishes, and it exits with its own status. Any other failure to write stdout, such as a full disk behind a redirect, is reported on stderr and exits `2`, because nobody received the answer.
 
 An alert threshold is an expected monitoring outcome, so `1` is reserved for that command: `disktop --json` reports the same alerts and still exits `0`. Incomplete reporting takes precedence over both, so an `alerts check` that reached a threshold on readings it could not complete exits `3` rather than `1`; an alert drawn from partial readings is not the whole picture. Contract tests must check stdout, stderr, status, and schema together.
 
-An inventory is incomplete whenever anything could not be read: a mount whose `statfs` was denied, a missing `lsblk`, an unparsable `mountinfo` line, or a configuration file that could not be applied. Each one adds a warning naming what was missed, and no missing reading is ever reported as a zero.
+An inventory is incomplete whenever anything could not be read: a mount whose `statfs` was denied, a missing `lsblk`, an unparsable `mountinfo` line, or a configuration file that could not be applied. Each one adds a warning naming what was missed, and no missing reading is ever reported as a zero. The exception is a container's `overlay` mount that an ordinary user cannot measure, such as those under `/var/lib/docker`: it is a view of a disk already listed, so it is left out without a warning. An overlay mounted at `/` still warns.
 
-A `statfs` that does not answer within five seconds — a hard NFS mount whose server has gone does this — is a `statfs-timeout` warning and that filesystem is left out. Capacity probes run in bounded isolated subprocesses, so an unreachable mount cannot exhaust the main Node worker pool. A timed-out probe is killed and detached; if kernel I/O prevents it from exiting immediately, its path is remembered until it is reaped and repeated refreshes do not start more probes for that path. A finished command can exit while such a probe is pending. Unavailable usage is omitted with a warning, never reported as zero. Device models, transports, and filesystem types are sanitized where they are read: a USB device chooses its own model string and any user who can mount FUSE chooses a filesystem subtype that every other user's dashboard prints.
+A `statfs` that does not answer within five seconds — a hard NFS mount whose server has gone does this — is a `statfs-timeout` warning and that filesystem is left out. An unreachable mount never blocks the readings of the others. Unavailable usage is omitted with a warning, never reported as zero. Device models, transports, and filesystem types are sanitized where they are read: a USB device chooses its own model string and any user who can mount FUSE chooses a filesystem subtype that every other user's dashboard prints.
 
 ## Manager actions
 
@@ -528,8 +598,8 @@ A manager plan is irreversible and needs `--permanent` at apply time. Apply runs
 preflight first: an item that is gone or in use again is skipped, and a kernel purge is
 refused outright if the running kernel has become one of the reviewed packages or the
 simulated removal now takes anything else. A command that needs root is run as
-`sudo -- /usr/bin/TOOL ARGS` (with `-n` when there is no terminal or `--json` was given)
-or, interactively without sudo, `pkexec`. Nothing else is escalated. A refused password
+`sudo -- /usr/bin/TOOL ARGS` (with `-n` when there is no terminal, when `--json` was given,
+and in the TUI, which has already asked for your password) or, interactively without sudo, `pkexec`. Nothing else is escalated. A refused password
 skips the rest of the action, is recorded, and exits `3`.
 
 Counts and sizes are what the manager says, labelled `exact`, `estimated`, or
@@ -553,8 +623,8 @@ actions still run.
 `disktop explore PATH --owners` adds bytes per owning user under `PATH`, over regular
 files, from the scan that covers it, with account names from `/etc/passwd` where it can
 be read. A scan that could not open some directories makes every total a floor: the
-result exits `3` and says so, and names the read-only administrator scan that would
-complete it — `disktop scan` run as root from a root-owned install, never `sudo npx`.
+result exits `3`, and the warning `owners-floor` names the command that reads them:
+`disktop scan --sudo`.
 
 ## Configuration and scheduled alerts
 
@@ -574,64 +644,87 @@ shell commands and pass through the same preview and apply path.
 
 ## Terminal UI
 
-`disktop` with no command, on a terminal, opens the TUI. It is a surface over the same
-application services as the commands above and can do nothing they cannot: every change
-is a reviewed plan, applied through `clean apply`'s service, and journalled.
+`disktop` with no command, on a terminal, opens the TUI. It uses the same application
+services as the commands above and can do nothing they cannot. Every change is a reviewed
+plan and is written to the journal.
 
 | Tab | Shows | Keys beyond the common ones |
 | --- | --- | --- |
-| 1 Disks | Connected drive counts, readable filesystems with usage bars, and every other partition or logical volume. The selected filesystem separates used, root-reserved, and available space, device, inodes, and mounts. Locked, swap, RAID/LVM backing, and unknown-signature storage have explicit states; unknown never means empty. | Enter explore a mounted tree, `S` scan it |
-| 2 Explore | A stored scan, a directory at a time: size, share of the parent, growth since the previous comparable snapshot, a trend sparkline of the total, file types. A directory the scan never entered shows `?` and why; after `A`, an unreadable one shows its size measured as root and opens to one level of what is inside. | Enter/`l` open, `h`/Backspace up, `s` sort, `f` finders (largest, duplicates, stale, empty, broken), `/` filter, `t` types, `n` more, `c` plan, `S` scan, `A` measure unreadable directories as root (asks for your password) |
-| 3 Clean | Findings a plan could act on, totalled by category, then informational ones. | Enter details, `c` plan, `p` detectors, `r` look again |
-| 4 Dev, 5 Apps | The same findings narrowed to development or to applications. | as Clean |
-| 6 History | The journal, item by item. | `u` undo a Trash action, `n` older |
+| 1 Disks | Every readable filesystem with its usage, then the partitions and volumes that are not mounted. Locked, swap, RAID/LVM and unknown-signature storage have their own states; unknown never means empty. | Enter opens the disk, `S` chooses what to scan |
+| 2 Explore | A stored scan, one directory at a time: size, share of the parent, growth since the previous comparable scan, file types. A directory the scan did not enter says why. | Enter or `l` opens, `h` goes up, `/` filters, `s` sort, `f` find, `t` file types, Space selects, `c` clean up, `S` choose what to scan, `r` scan this again, `A` include protected directories |
+| 3 Clean | Findings a plan could act on, then informational ones. | Enter details, Space selects, `c` clean up, `p` what was checked, `r` look again |
+| 4 Developer, 5 Apps | The same findings, narrowed to development or to applications. | as Clean |
+| 6 History | The journal, item by item. | `u` undoes a move to Trash |
 
-Common keys: `j`/`k`/arrows, `g`/`G`, PgUp/PgDn, Ctrl+U/Ctrl+D, `1`–`6`, Tab and `[`/`]`,
-`U` units, `r` refresh, `?` help, Esc close or stop, `q` and Ctrl+C quit. The mouse
-selects rows, switches tabs, and scrolls.
+Common keys: `j`/`k` or arrows, `g`/`G`, PgUp/PgDn, Ctrl+U/Ctrl+D, `1`–`6`, Tab, `[`/`]`,
+`U` units, `?` help, Esc close or stop, `q` and Ctrl+C quit. The mouse selects rows, switches
+tabs and scrolls, and every hint in the bottom line can be clicked. Longer lists load more
+rows as you near the end, up to 10,000 in Explore.
 
-The filter after `/` is words (name contains), `ext:log` or `.log`, `>1GiB`/`<5MB`
-(allocated size), `age>30` (not modified for 30 days), and `type:file|dir|link|other`.
-It compiles to the same `EntryFilter` as `explore`'s flags. Long filters scroll their text to keep the
-newest input and its cursor visible. In the detector list (`p`), `j`/`k`, paging, and
-`g`/`G` reach every detector; the selected explanation appears below the list.
+`s`, `f`, `t` and `S` open a short list to choose from; the same letter steps through it.
+`f` offers the largest files, duplicates, stale files, empty directories and broken links.
 
-A plan is reviewed in a dialog showing its operation, whether and how it can be undone,
-the selected bytes and item count, the permission it needs, its expiry, its warnings,
-and its entries. `y` applies a reversible plan; an irreversible one needs `yes` typed
-and Enter. `o` re-plans with the next operation on offer. The TUI plans Trash,
-permanent removal, emptying Trash, manager actions, and — for an Explore entry, or a
-finding that offers them — a move to another disk and a compression; for a copy in a
-duplicate group it offers Trash or a hardlink replacement (byte-compared by the helper)
-and never a plain permanent removal. A move or a compression asks first, in a dialog
-that plans nothing, for the directory its output goes into (absolute, or `~/` for
-home; a compression left empty goes beside its source) and, with Tab, whether the
-source then goes to Trash or is removed permanently — the same `--destination` and
-`--source` that `clean plan` takes. The last answer is offered again, and `o` on a
-move review asks again for a compression with it. A plan that needs root
-suspends the TUI while `sudo` or `pkexec` asks for the password, then takes the
-terminal back. Results keep selected bytes, bytes moved to Trash, and the observed
-free-space change apart, as `clean apply --json` does.
+### Scanning
 
-Esc stops a running scan (what it read is indexed and marked incomplete), a discovery,
-an index query, or a duplicate search. An apply or undo stops after its current item and still reports;
-`q` is refused while one runs, and Ctrl+C asks it to stop, waits for it to journal, and
-exits `130`. A normal quit exits `0`, or `3` when the inventory was incomplete.
+`S` offers three scopes: everything on this computer, your home directory, or the directory
+on screen. "Everything" is every mounted local disk; network and removable drives are left
+out, and the list says so. Before the first scan, Explore offers the same with Enter
+(everything) and `h` (home).
 
-The TUI uses [Catppuccin Mocha](https://catppuccin.com/palette/#mocha): mauve accents,
-dark surfaces, teal usage bars, yellow warnings, and soft red failures. `COLORTERM=truecolor`
-or `24bit` selects the original RGB palette; 256- and 16-colour terminals use
-approximations. Selection, state glyphs, and distinct distribution fills remain
-readable without colour. The scan activity bar is indeterminate: a tree's total extent
-is unknown until traversal finishes. A duplicate listing retains at most 10,000 rows;
-if a group exceeds this, its true copy count and the limit are shown, and a smaller
-directory can be searched. Short dialogs centre around their content, and result
-dialogs show the journal id and preserve partial or uncertain outcomes.
+When a scan starts and `sudo` needs a password, a popup asks for it. Esc scans without it.
+The popup does not appear when `sudo` needs no password, or when
+`[scan] administrator = "never"`. If `sudo` cannot be used, Disktop scans as you and says so
+once. After an ordinary scan that left directories out, `A` asks again and rescans.
 
-Environment: `NO_COLOR` (non-empty) removes colour and keeps bold and inverse; a locale
-that is not UTF-8, `TERM=linux`, or `DISKTOP_ASCII=1` draw ASCII glyphs;
-`DISKTOP_NO_MOUSE=1` leaves mouse reporting off. The layout is designed for 80×24 and
-stays usable down to 40×10, below which it says so. A plan is reviewed and confirmed
-only at 60×20 or larger, so its target, operation, and confirmation are all on screen;
-smaller, the review says so and offers no confirmation. Terminal state is restored on exit,
-on `SIGINT`, `SIGTERM`, `SIGHUP`, and after an uncaught exception.
+Your password goes only to `sudo`, through a pipe. It is never an argument, an environment
+variable, a log line or part of an error. The popup shows how many characters you typed, and
+Disktop wipes the password as soon as `sudo` has answered.
+
+### Filtering
+
+The filter after `/` is words (the name contains them), `ext:log` or `.log`, `>1GiB` or
+`<5MB` (size on disk), `age>30` (not modified for 30 days), and
+`type:file|dir|link|other`. It becomes the same filter as `explore`'s options.
+
+### Making a change
+
+A review shows what will happen, the items and sizes, whether it can be undone, every
+warning, and the exact commands of a manager action. `y` continues with a reversible plan;
+an irreversible one needs `yes` typed and Enter. `o` offers another operation: Trash, a move
+to another disk, a compression, permanent removal, or a hardlink for one copy of a duplicate.
+A copy in a duplicate group is never offered plain permanent removal.
+
+A move or a compression first asks for the directory its output goes into: absolute, or `~/`
+for home. A compression left empty goes beside its source. Tab chooses whether the source
+then goes to Trash or is removed permanently. These are the `--destination` and `--source` of
+`clean plan`.
+
+After the review, every change and every undo asks for your password again, even seconds after
+the last time. The password confirms that it is you. Disktop still acts as the ordinary user,
+and root-owned files stay refused. Only a manager command that needs root then runs through
+`sudo`. When your account needs no password, or `sudo` is not available, you type `yes`
+instead. The CLI does not ask for this password; it uses `--yes`.
+
+The result keeps selected bytes, bytes moved to Trash and the observed free-space change
+apart, as `clean apply --json` does.
+
+### Stopping and leaving
+
+Esc stops a running scan (what it read is kept and marked incomplete), a discovery, a query or
+a duplicate search. A running change stops after its current item and still reports. `q` is
+refused while one runs. Ctrl+C asks it to stop, waits for the journal, and exits `130`. A
+normal quit exits `0`, or `3` when the disk inventory was incomplete.
+
+### Terminal support
+
+The layout is designed for 80×24 and works down to 40×10; below that it says so. A plan is
+reviewed and confirmed only at 60×20 or larger. The colours are
+[Catppuccin Mocha](https://catppuccin.com/palette/#mocha) on your terminal's own background.
+`COLORTERM=truecolor` or `24bit` selects the exact colours; 256- and 16-colour terminals get
+approximations. When `COLORFGBG` says the background is light, or the terminal says so when
+Disktop asks at startup, Disktop paints the dark one the palette is made for. It waits at most
+150 ms for that answer. A light terminal that does neither stays readable with `NO_COLOR=1`.
+
+`NO_COLOR` (not empty) removes colour. A locale that is not UTF-8, `TERM=linux` or
+`DISKTOP_ASCII=1` draws ASCII only. `DISKTOP_NO_MOUSE=1` leaves the mouse alone. The terminal is
+restored on exit, on `SIGINT`, `SIGTERM` and `SIGHUP`, and after a crash of the program.

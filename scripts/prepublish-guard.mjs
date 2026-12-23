@@ -1,32 +1,14 @@
-/**
- * `prepublishOnly`: refuse `npm publish` anywhere but the reviewed workflow.
- *
- * Disktop has one public release, published by `.github/workflows/publish.yml`
- * from a reviewed tag on the default branch. A plain `npm publish` from a
- * checkout runs this first and stops.
- *
- * It is a seatbelt, not the control. Environment variables can be set by
- * anyone and `--ignore-scripts` skips lifecycle scripts entirely; what keeps a
- * release safe is that the only token able to publish lives in the protected
- * `npm-publish` environment. The workflow publishes the exact tarball it
- * tested with `npm publish <tarball> --ignore-scripts`, and npm runs no
- * lifecycle scripts for a tarball in any case, so this never runs on its own
- * there: the workflow runs it as an explicit step instead, where it checks
- * that the publish step is running where and how the release says it must.
- */
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const WORKFLOW = ".github/workflows/publish.yml";
 const BRANCH = "refs/heads/main";
 
-/** `git+https://github.com/<owner>/<name>.git` to `<owner>/<name>`. */
 export function repositorySlug(manifest) {
   const match = /^git\+https:\/\/github\.com\/([^/]+\/[^/]+?)\.git$/.exec(manifest.repository?.url ?? "");
   return match?.[1];
 }
 
-/** Why this publish must not happen, or `undefined` if it is the reviewed one. */
 export function publishRefusal(environment, manifest) {
   const slug = repositorySlug(manifest);
   if (slug === undefined) {
@@ -67,7 +49,7 @@ if (invokedDirectly()) {
       [
         `Refusing to publish disktop@${manifest.version}: ${refusal}`,
         `Disktop is published only by ${WORKFLOW}, dispatched from the default branch for a reviewed tag.`,
-        "See CONTRIBUTING.md, \"One initial publication\".",
+        "See CONTRIBUTING.md.",
       ].join("\n"),
     );
     process.exitCode = 1;

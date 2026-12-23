@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { handshakeRequest } from "../../dist/native/protocol.js";
 import { compileBundle, exampleCases, readJson, schemaFiles } from "../support/schemas.mjs";
 
 const directory = "schemas/native/v1";
@@ -12,11 +11,6 @@ test("every native v1 schema compiles", () => {
     assert.ok(names.includes(required), `${required} schema is required`);
     assert.ok(validators.get(required), `${required} failed to compile`);
   }
-});
-
-test("the client's own handshake request validates against the request schema", () => {
-  const validate = validators.get("request");
-  assert.ok(validate(handshakeRequest("hello-1")), JSON.stringify(validate.errors));
 });
 
 test("documented native examples validate against their schema", () => {

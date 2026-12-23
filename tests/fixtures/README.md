@@ -16,6 +16,5 @@ UTF-8, an emoji, a 255-byte name — with each one's exact bytes in its manifest
 `node scripts/generate-fixtures.mjs standard` (or `large 1000000`) builds one outside the
 test runner and prints its path; removing it is then your job.
 
-Mount behaviour — bind mounts, nested mounts, removable and network mounts — cannot be
-faked with files. Those tests need a mount namespace or a virtual machine and arrive with
-the scanner in Phase 2.
+Mount behaviour — bind mounts, nested mounts, another filesystem — cannot be faked with
+files. `tests/integration/scan.test.mjs` builds those inside a private mount namespace.

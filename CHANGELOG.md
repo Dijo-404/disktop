@@ -2,6 +2,67 @@
 
 All notable changes to Disktop are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 2.0.0 — unreleased
+
+In development. Nothing has been published, and no platform has been validated for it yet.
+Open gates are in [PLAN.md](https://github.com/Dijo-404/disktop/blob/main/PLAN.md).
+
+### Changed
+
+- **Disktop is one native Rust program.** It no longer needs Node.js to run. The npm package
+  holds four executables and a small launcher that picks the right one.
+- **The package holds different files.** The executables are
+  `vendor/bin/disktop-linux-{x64,arm64}-{gnu,musl}`. The separate `disktop-fs` helper is gone.
+  Checksums are still in `SHA256SUMS`, but nothing checks them at startup any more. An
+  unsupported architecture exits with `2`, where `1.0.0` could still list disks.
+- **`disktop scan --sudo` scans as administrator.** Before, it measured unreadable directories
+  afterwards with `du`. Now they are part of the scan, its totals, the search and the growth
+  history. The part that runs through `sudo` gives up root first and can only read.
+- **A scan in a terminal asks for administrator access by default.** Use `--no-sudo`, or
+  `administrator = "never"` under `[scan]`, to turn that off. Scripts are never asked.
+- **The terminal interface is new**, with fewer things on screen, a list of choices instead
+  of keys that cycle, and one place that shows what you can press.
+- **Every change made in the terminal interface asks for your password again**, or for a
+  typed `yes` when the account has none. Disktop still changes files as you.
+- **Scans stored by `1.0.0` cannot be browsed.** The index format changed, so scan once after
+  upgrading. Growth across the upgrade is reported as uncertain. Plans, the journal and undo
+  keep working.
+- **Btrfs snapshots are listed but not counted** in an administrator scan, with the warning
+  `snapshot-not-counted`.
+- Naming a path scans it even when an exclude covers it, such as `/run/media/...`, or
+  `/mnt/c` on WSL.
+
+### Added
+
+- `notEntered` on a directory in the JSON says why a scan did not go inside.
+- `administrator` in a snapshot's scope. Scans with and without administrator access are not
+  compared.
+- The warning `scan-not-administrator`, when a scan wanted administrator access and ran
+  without it.
+
+### Removed
+
+- The separate `du` measurement, and the `elevated` fields in scan and report JSON.
+
+### Fixed
+
+- A directory you can list but not enter is reported as unreadable, not as changed.
+- A scan whose starting directory cannot be opened now shows that directory as unknown.
+- A link whose target cannot be checked is no longer reported as broken.
+- A mount that hides the tree it shows is scanned instead of being left out as a repeat.
+- A directory reached from two scan roots, or through two mounts, is counted once. This
+  also holds with `--cross-filesystems`.
+- "Everything on this computer" includes a mount of one disk that lies below another disk.
+- Scanning no longer triggers automounts.
+- `explore` and `find` report a cursor from an earlier scan, and `alerts check --json` a bad
+  `--threshold`, as `invalid-input` in the JSON envelope.
+
+### Known risk
+
+If your account can write to the Disktop install, any program already running as you could
+replace the executable that `sudo` later runs. See the
+[threat model](https://github.com/Dijo-404/disktop/blob/main/docs/threat-model.md#a-user-writable-install-and-sudo).
+
 ## 1.0.0 — 2026-10-07
 
 Release notes for the initial public version. Everything below the Phase headings

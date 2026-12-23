@@ -1,6 +1,12 @@
 # ADR 0007: Manager actions are derived argv, journalled by the helper, escalated one command at a time
 
-Status: accepted
+Status: accepted, amended by [ADR 0008](0008-native-rust-and-administrator-scans.md)
+
+The decision still holds: commands are derived and never stored, the engine journals them,
+and one reviewed command at a time runs with administrator rights. In `2.0.0` the templates
+are in `crates/core/src/domain/managers.rs` and the adapters in
+`crates/platform/src/managers/`. The TUI checks the password again first. The text below is
+the original record.
 
 ## Context
 

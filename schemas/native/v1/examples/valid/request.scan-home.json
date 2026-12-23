@@ -15,6 +15,7 @@
     "throttleBytesPerSecond": "52428800",
     "indexDirectory": "L2hvbWUvZXhhbXBsZS8uY2FjaGUvZGlza3RvcA==",
     "maxIndexBytes": "2147483648",
-    "keepScans": "3"
+    "keepScans": "3",
+    "administrator": true
   }
 }

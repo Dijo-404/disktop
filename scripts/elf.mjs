@@ -1,13 +1,3 @@
-/**
- * Just enough of an ELF reader to prove a release binary is what its name says.
- *
- * A checksum proves a file is the one that was packed; it cannot prove the
- * file packed as `disktop-fs-linux-arm64-musl` is an ARM64 static binary rather
- * than, say, the x86-64 glibc one copied under the wrong name. This reads the
- * machine, the program interpreter, whether a symbol table survived stripping,
- * and the newest glibc symbol version the binary asks for.
- */
-
 const PT_INTERP = 3;
 const SHT_SYMTAB = 2;
 
@@ -91,11 +81,6 @@ export function compareVersions(left, right) {
   return 0;
 }
 
-/**
- * Every way a binary can disagree with the target it is named for. An empty
- * list means it matches; `glibcFloor` is checked only when given, because a
- * host-only build links against whatever glibc the host has.
- */
 export function targetMismatches(facts, target, { glibcFloor } = {}) {
   const problems = [];
   if (facts.machine !== target.elfMachine) {

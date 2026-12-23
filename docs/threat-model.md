@@ -1,15 +1,21 @@
 # Action threat model
 
-Status: Phase 0 contract. It covers the actions Disktop performs on a user's filesystem;
-it is the reasoning behind the rules in [safety.md](safety.md) and
-[ADR 0004](adr/0004-reviewed-action-pipeline.md). Disktop makes no network requests and
-collects no telemetry, so there is no remote attack surface to model.
+This covers `2.0.0`, which is in development: what Disktop does to a user's files, and how
+it uses administrator rights. It is the reasoning behind [safety.md](safety.md),
+[ADR 0004](adr/0004-reviewed-action-pipeline.md) and
+[ADR 0008](adr/0008-native-rust-and-administrator-scans.md). The engine is the same
+`disktop` executable, started as `disktop __engine`; the client is the part that starts it.
+Disktop makes no network requests and collects no telemetry, so there is no remote attack
+surface to model.
 
 ## What is being protected
 
 A user's data, and the user's correct belief about what happened to it. The second
 matters as much as the first: a result that overstates what was freed, or understates
 what was removed, is a failure even when no bytes were lost.
+
+Since `2.0.0` Disktop also handles the user's `sudo` password, and protects it while it
+holds it.
 
 ## Who the attacker is
 
@@ -38,10 +44,11 @@ because an intentional `rm -rf /usr` is not a use case it needs to serve.
 | Filesystem to scanner | names, sizes, link counts, mount topology | attacker-controlled; changes while being read |
 | Provider to application | findings, estimates, scopes | a provider is ordinary code that can be wrong |
 | Stored plan to apply | an expiring reviewed plan | a file the same user, or anything running as them, can edit |
-| Node to helper | requests over stdin | a bug in Node must not be sufficient to delete the wrong thing |
+| Client to engine | requests over stdin | a bug in the client must not be enough to delete the wrong thing |
+| User to administrator scan | a `sudo` password, then a read-only engine | it starts as root, so it must give that up before it reads anything |
 | Manager to adapter | command output and exit status | free-form text from another program |
 | Disktop to screen, report, log | filenames and paths | a name can contain escape sequences, newlines, or a formula |
-| User to privileged action | a `sudo`/`pkexec` confirmation | authority for one fixed command, not for the process |
+| User to manager command | a `sudo`/`pkexec` confirmation | authority for one fixed command, not for the process |
 
 ## Attacks and what stops them
 
@@ -74,15 +81,15 @@ plan effectively never expire. There is no `--force` for a protected path.
 
 The policy works on path bytes and cannot see ownership, so a root the user configures
 inside their own home but which another account can write to is not detected here; the
-helper checks ownership and parent safety against live descriptors before acting.
+engine checks ownership and parent safety against live descriptors before acting.
 
 **Edit a stored plan.** Plans are private, bounded regular files opened without
 following symlinks. The ID inside must match the filename, expiry is validated, and
 publication refuses to replace an existing reviewed ID. Corruption or an unknown shape
 refuses the plan; there is no stored checksum that authenticates deliberate edits by
 another process running as the owner. Every operation and argument is re-derived from
-the validated data, and live fingerprints and the helper's independent protected-path
-policy remain the authority at apply time. A plan's internal ID can never direct prune
+the validated data, and live fingerprints and the engine's own protected-path
+check remain the authority at apply time. A plan's internal ID can never direct prune
 outside the plan store.
 
 **Inject through a filename.** A name containing `\u001b[2J`, `\u009b2K`, U+202E, a
@@ -99,8 +106,7 @@ An exported HTML report is a page somebody opens in a browser, holding names oth
 people chose. It contains no script and loads nothing, and it carries a
 `Content-Security-Policy` of `default-src 'none'; style-src 'unsafe-inline'`, so a
 mistake in escaping still could not run a script or send anything anywhere.
-`tests/unit/reports.test.mjs` and `tests/integration/report.test.mjs` export trees of
-hostile names in every format and check each property.
+`tests/integration/report.test.mjs` exports trees of hostile names and checks this.
 
 **Clobber a file through a report.** `--output` names a file, and that name can be a
 file somebody did not mean to lose or a symlink planted to point at one. A report is
@@ -115,30 +121,62 @@ and a file named `\u2400` looks like one containing a NUL byte. Two targets can 
 look alike in a prompt, which is why confirmation shows scope and counts rather than
 relying on a name.
 
-**Feed the parser a hostile response.** The helper rejects unknown fields, unknown
+**Feed the parser a hostile request or response.** The engine rejects unknown fields, unknown
 operations, wrong protocol versions, malformed base64, out-of-range integers, and
-requests over 1 MiB, draining an oversized line so the next request stays in sync. Node
+requests over 64 MiB, draining an oversized line so the next request stays in sync. The client
 validates every event before acting on it and never treats a missing final event as
 success.
 
 **Escalate a privileged action.** Only a specific adapter escalates, with fixed
 arguments, an absolute trusted executable path, and after plan confirmation. The argv is
 derived from the plan's validated items by a fixed template on every read and never
-stored, so an edited plan cannot choose the program or its options. The npm
-process is never run as root for cleanup; under EUID 0 generic mutation is disabled and
-administrator scans are read-only. A failed authentication is a permission result, never
+stored, so an edited plan cannot choose the program or its options. Disktop
+itself is never run as root for cleanup; under EUID 0 it changes no file. A failed authentication is a permission result, never
 a fallback to unprivileged deletion.
 
-**Ride a password prompt into root.** Measuring what a scan could not read (`scan
---sudo`, `A` in the TUI) raises the system's own `du`, resolved in a root-owned trusted
-directory, never anything Disktop ships: an installation the user can write to, as a
-`npm install -g` into a home directory is, must not have its code run as root, because
-any process running as that user could have replaced it. The argv is fixed flags (`-x -a
--0 -d 1 -B1|-b --`) followed by absolute, normalised paths read from the scan's own
-index, so no name can be read as an option; a name that is not valid UTF-8 is skipped
-rather than mangled. `du` only reads, its output is parsed as NUL-separated bytes with a
-size bound, and its sizes are kept beside the scan, never folded into its totals. A
-refused or cancelled prompt measures nothing and says so.
+**Turn an administrator scan into root.** The engine for such a scan starts as root through
+`sudo`. Before it reads any input it takes the user's IDs and groups, keeps only
+`CAP_DAC_READ_SEARCH`, clears every other capability set, sets `PR_SET_NO_NEW_PRIVS`, and
+makes itself non-dumpable. It reads all of this back and exits if anything differs. It then
+accepts only `hello`, `scan` and `cancel`. A bug in the scanner, or a hostile file name, can
+at worst read what root can read. It cannot write, delete or run anything as root. The
+index is written with the user's own rights, so a symlink planted in the cache directory
+gains nothing. This protects against bugs and hostile data. It does not protect against a
+replaced executable; see the next section.
+
+**Steal the password.** It is typed into Disktop's popup, or at its prompt on the
+command line, and written to the standard input of a `sudo … -v` process, and nowhere else: not an argument, the environment, a log,
+the journal or an error. It never goes to the process that will speak the engine protocol.
+The buffer has a fixed size and is overwritten when it is cleared or dropped. The screen
+state holds only the number of characters. A program already running as the user may still
+be able to read Disktop's memory or watch the keyboard. Disktop cannot prevent that.
+
+**Press a key at the wrong moment.** Every change from the TUI needs a review and then the
+password again, every time. Where no password exists, it needs a typed `yes`. The password
+here shows intent. It gives Disktop no extra rights, and files owned by root stay refused.
+
+## A user-writable install and `sudo`
+
+This is the most important remaining risk.
+
+**If your account can write to the place Disktop is installed, any program already running
+as you can replace the executable. The next time you give your password for an
+administrator scan, `sudo` runs the replacement as root.** Installs with `npx`, or with
+`npm install -g` into a home directory, are like this.
+
+- Giving up root does not help. The real Disktop does it; a replacement would not.
+- `SHA256SUMS` does not help. It finds damage when you check it by hand. Nothing checks it
+  at startup, and whoever can replace the executable can replace the check.
+- Other ways to the same end exist for such a program, such as a false password prompt or a
+  changed shell profile. The risk is not unique to Disktop. But the default setting asks for
+  the password, so Disktop is a clear target.
+
+To avoid it, install Disktop where only root can write, set `administrator = "never"` under
+`[scan]`, use `--no-sudo`, or press Esc at the prompt. Disktop accepts this risk so that a
+complete scan works for ordinary installs.
+[ADR 0008](adr/0008-native-rust-and-administrator-scans.md) lists the alternatives.
+
+## Attacks on belief and timing
 
 **Make the user believe a wrong number.** Estimated selected bytes, bytes moved to Trash,
 and observed free-space change are three separate values, never summed into one claim.
@@ -158,7 +196,16 @@ successful destructive operation.
   can replace the final component between fingerprint verification and the operation.
   The window is minimized and tested, unsafe shared-writable parents are refused, and
   Disktop does not claim to eliminate this race.
-- **A plan edited by its owner.** Detected only insofar as revalidation and the helper's
+- **A replaced executable run by `sudo`.** See
+  [above](#a-user-writable-install-and-sudo).
+- **An index that names protected files.** After an administrator scan, the user's own index
+  holds names and sizes from directories only root can list. It has mode `0600`. Every
+  program running as that user can read it. Snapshots and reports can carry the same names.
+- **A `sudo` ticket that stays valid.** After an administrator scan, `sudo` may accept
+  further commands from the same terminal session until Disktop exits. It then ends a ticket it
+  created and leaves one that was already there. If Disktop is killed, the ticket stays until
+  `sudo` lets it expire.
+- **A plan edited by its owner.** Detected only insofar as revalidation and the engine's
   independent checks reject what it asks for. A checksum cannot authenticate against the
   user who owns the key material, and Disktop does not pretend otherwise.
 - **Reclaimed space is not always predictable.** Reflinks, compression, snapshots, and
@@ -168,9 +215,9 @@ successful destructive operation.
 - **Trash frees nothing immediately.** A Trash move on the same filesystem relocates data
   without increasing free space until Trash is emptied. This is stated in the preview and
   in the result.
-- **A caller that supplies an incomplete context.** `classifyGenericTarget` fails closed
+- **A caller that supplies an incomplete context.** `classify_generic_target` fails closed
   on an empty mount or excluded-root list rather than skipping those rules, but it cannot
-  detect a context that is merely wrong — a stale mount list, for example. The helper's
+  detect a context that is merely wrong — a stale mount list, for example. The engine's
   independent checks are what catch that.
 - **Manager actions can be irreversible and imprecise.** A manager may not offer a
   preview or exact counts. Disktop refuses an action whose destructive scope cannot be

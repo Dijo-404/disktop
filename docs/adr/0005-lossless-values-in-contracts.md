@@ -2,6 +2,10 @@
 
 Status: accepted
 
+Unchanged in `2.0.0`. The types are now Rust: `RawPath` in `crates/core/src/domain/paths.rs`
+and integers instead of `bigint`. Names of TypeScript files and tests below are from
+`1.0.0`.
+
 ## Context
 
 Two Linux facts break the obvious JSON encoding. Filenames are byte strings that need not

@@ -1,6 +1,42 @@
 # ADR 0003: Prebuilt helper binaries in one npm tarball
 
-Status: accepted
+Status: accepted, amended by [ADR 0008](0008-native-rust-and-administrator-scans.md)
+
+## Current contract (`2.0.0`)
+
+The decision still holds: prebuilt executables in one npm tarball, and no script that runs
+at install time. What the tarball holds has changed. Each file is now the whole of Disktop,
+not a helper for a Node.js program.
+
+| File | Target |
+| --- | --- |
+| `vendor/bin/disktop-linux-x64-gnu` | x86-64, needs glibc 2.28 or later |
+| `vendor/bin/disktop-linux-x64-musl` | x86-64, static |
+| `vendor/bin/disktop-linux-arm64-gnu` | ARM64, needs glibc 2.28 or later |
+| `vendor/bin/disktop-linux-arm64-musl` | ARM64, static |
+| `vendor/bin/SHA256SUMS` | one `sha256sum` line for each executable |
+| `bin/disktop` | a POSIX shell launcher |
+
+**The launcher picks one file and runs it.** It uses the glibc build when the machine has
+the glibc loader and glibc 2.28 or later. Everywhere else it uses the static musl build. On
+another architecture it says so and exits with status 2. It exits with status 2 as well
+when the file is missing or not executable.
+
+**Checksums are checked at build time, in CI and in the package tests. They are not checked
+at startup.** The startup check of `1.0.0` never stopped an attacker: whoever could replace
+the binary could replace the code that checked it. It did find damaged files. To look for
+those, run `sha256sum --check --strict SHA256SUMS` in `vendor/bin/`.
+
+**Node.js is not needed at runtime.** npm needs it to install the package.
+
+`scripts/build-release.mjs` is the only way to make the four files. It checks each one
+against its name, and `scripts/release-targets.mjs` lists the targets.
+`tests/unit/release-contract.test.mjs` fails when the launcher, the build script, the
+workflows, `vendor/bin/README.md` or this record name a different set.
+
+---
+
+The rest of this document is the original record of `1.0.0`.
 
 ## Context
 
@@ -14,16 +50,11 @@ accounts where `npx` is most attractive.
 Ship prebuilt `disktop-fs` binaries inside the single npm tarball, under `vendor/bin/`,
 one per supported target, with their checksums beside them:
 
-| File | Target |
-| --- | --- |
-| `vendor/bin/disktop-fs-linux-x64-gnu` | x86-64 glibc, glibc 2.28 symbols at most |
-| `vendor/bin/disktop-fs-linux-x64-musl` | x86-64 musl, static |
-| `vendor/bin/disktop-fs-linux-arm64-gnu` | ARM64 glibc, glibc 2.28 symbols at most |
-| `vendor/bin/disktop-fs-linux-arm64-musl` | ARM64 musl, static |
-| `vendor/bin/SHA256SUMS` | one `sha256sum` line per binary |
+The four files covered the same targets as the table above. Each held only the helper, so
+its name began with `disktop-fs-`. `SHA256SUMS` held one `sha256sum` line for each.
 
 The package declares no `install`, `preinstall`, `postinstall`, or `prepare` script. At
-startup `src/native/locator.ts` selects `disktop-fs-linux-<x64|arm64>-<gnu|musl>` for the
+startup `src/native/locator.ts` selected the helper for the
 running architecture and libc (Node reports a glibc runtime version only on glibc), reads
 `SHA256SUMS` strictly, and runs the binary only when it is a regular executable file whose
 SHA-256 matches its line. It then negotiates the protocol version.

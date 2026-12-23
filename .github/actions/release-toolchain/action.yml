@@ -1,7 +1,7 @@
 name: Release toolchain
 description: >-
   The pinned Rust toolchain with the four Linux release targets, zig, and
-  cargo-zigbuild that scripts/build-release.mjs builds the packaged helpers
+  cargo-zigbuild that scripts/build-release.mjs builds the packaged executables
   with. CI and the publish workflow both use this, so a release is built
   exactly the way every push is. x86-64 runners only.
 

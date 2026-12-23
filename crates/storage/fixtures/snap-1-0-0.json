@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "snap-1-0-0",
+  "scanId": "scan-1",
+  "scannedAt": "2026-09-01T00:00:00.000Z",
+  "scope": {
+    "roots": [
+      "L2hvbWUvZXhhbXBsZQ=="
+    ],
+    "excludes": [
+      "L3Byb2M="
+    ],
+    "accounting": "allocated",
+    "crossFilesystems": false,
+    "maxDepth": "6",
+    "filesystems": [
+      "2049"
+    ],
+    "sameFilesystemMounts": true
+  },
+  "totals": {
+    "allocatedBytes": "18446744073709551615",
+    "apparentBytes": "900",
+    "sharedBytes": "4096"
+  },
+  "completeness": {
+    "complete": false,
+    "scannedEntries": "10",
+    "inaccessibleDirectories": "1",
+    "excludedMounts": [
+      "L2hvbWUvZXhhbXBsZS9tbnQ="
+    ],
+    "warnings": [
+      {
+        "code": "inaccessible-directory",
+        "message": "Permission denied.",
+        "path": "L2hvbWUvZXhhbXBsZS94"
+      },
+      {
+        "code": "other",
+        "message": "No path."
+      }
+    ]
+  },
+  "directories": [
+    {
+      "path": "L2L//g==",
+      "allocatedBytes": "1",
+      "apparentBytes": "2",
+      "entries": "3"
+    }
+  ]
+}

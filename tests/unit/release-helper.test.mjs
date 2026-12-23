@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { helperHello } from "../../scripts/helper-hello.mjs";
+import { engineHello } from "../../scripts/engine-hello.mjs";
 
-const answer = { protocolVersion: 1, requestId: "release-hello", event: "complete", result: { helperVersion: "1.0.0" } };
-const fake = (code, options) => helperHello(process.execPath, ["--input-type=module", "-e", code], { timeoutMilliseconds: 2000, ...options });
+const answer = { protocolVersion: 1, requestId: "release-hello", event: "complete", result: { helperVersion: "2.0.0" } };
+const fake = (code, options) => engineHello(process.execPath, ["--input-type=module", "-e", code], { timeoutMilliseconds: 2000, ...options });
 
-test("release hello closes input and waits for a clean helper exit", async () => {
+test("release hello closes input and waits for a clean engine exit", async () => {
   const result = await fake(`process.stdin.once('data', () => process.stdout.write(${JSON.stringify(JSON.stringify(answer) + "\n")})); process.stdin.resume();`);
   assert.deepEqual(result, answer.result);
 });
@@ -24,7 +24,7 @@ test("release hello reports malformed JSON values without throwing in a stream l
   }
 });
 
-test("release hello requires the helper to exit after its answer", async () => {
+test("release hello requires the engine to exit after its answer", async () => {
   await assert.rejects(fake(`process.stdin.once('data', () => process.stdout.write(${JSON.stringify(JSON.stringify(answer) + "\n")})); setInterval(() => {}, 1000);`, { timeoutMilliseconds: 150 }), /did not finish hello/);
 });
 

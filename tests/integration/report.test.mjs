@@ -1,69 +1,33 @@
-/**
- * Phase 7's export gate, run against the real helper on a real tree of
- * hostile names: scan it, export it as JSON, CSV, and HTML, and prove every
- * name came through exact where it has to be exact and inert where it has to
- * be inert. Disktop's own XDG locations point at a throwaway home, and the
- * reports are written to a throwaway directory.
- */
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { createHostileNameFixture } from "../fixtures/generate.mjs";
 import { csvRows } from "../support/csv.mjs";
-import { compileBundle } from "../support/schemas.mjs";
+import { disktop as run, temporaryDirectory, validated as check } from "../support/binary.mjs";
 
-const validators = compileBundle("schemas/cli/v1");
 let home;
 let output;
 let fixture;
 
 before(async () => {
-  home = await mkdtemp(join(tmpdir(), "disktop-home-"));
-  output = await mkdtemp(join(tmpdir(), "disktop-reports-"));
+  home = temporaryDirectory();
+  output = temporaryDirectory("reports");
   fixture = await createHostileNameFixture();
 });
 
 after(async () => {
   await fixture?.cleanup();
-  await rm(home, { recursive: true, force: true });
-  await rm(output, { recursive: true, force: true });
 });
 
-function disktop(args) {
-  const result = spawnSync(process.execPath, ["dist/bin/disktop.js", ...args], {
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-    env: {
-      ...process.env,
-      NO_COLOR: "1",
-      HOME: home,
-      XDG_CONFIG_HOME: join(home, "config"),
-      XDG_DATA_HOME: join(home, "data"),
-      XDG_CACHE_HOME: join(home, "cache"),
-      XDG_STATE_HOME: join(home, "state"),
-    },
-  });
-  assert.equal(result.error, undefined);
-  return result;
-}
+const disktop = (args) => run(home, args);
+const validated = (schema, document) => check(document, schema);
 
-function validated(schema, document) {
-  const validate = validators.get(schema);
-  assert.ok(validate(document), `${schema}: ${JSON.stringify(validate.errors)}`);
-  return document;
-}
-
-/** Write one report to a new file and check what the envelope says about it. */
 async function exportReport(format) {
   const target = join(output, `report.${format}`);
   const result = disktop(["report", "--format", format, "--path", fixture.root, "--output", target, "--json"]);
   assert.notEqual(result.stdout.trim(), "", `no stdout; stderr was: ${result.stderr}`);
   const envelope = validated("report", JSON.parse(result.stdout));
-  // The capacity half reads this host, where a mount it may not stat makes
-  // the report honestly incomplete; the scan half reads only the sandbox.
   assert.ok([0, 3].includes(result.status), `exit ${result.status}: ${result.stderr}`);
   assert.equal(result.status, envelope.exitCode);
   assert.deepEqual(envelope.data.sections, ["capacity", "scan"]);
@@ -153,7 +117,6 @@ test("--findings adds what this host's detectors found, short answers and all", 
   for (const finding of findings.findings) {
     assert.equal(finding.size.basis === "unknown", finding.size.bytes === undefined, `${finding.id} hides an unknown size`);
   }
-  // A short section says why, and makes the whole report short.
   if (!findings.complete) {
     assert.ok(findings.warnings.length > 0);
     assert.equal(document.status, "incomplete");

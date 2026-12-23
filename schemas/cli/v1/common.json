@@ -369,6 +369,19 @@
         "shared": {
           "type": "boolean"
         },
+        "notEntered": {
+          "description": "Why the scan did not go inside this directory. Absent for an entered directory, for anything else, and for scans recorded before the reason was.",
+          "type": "string",
+          "enum": [
+            "permission",
+            "other-filesystem",
+            "snapshot",
+            "depth",
+            "excluded",
+            "changed",
+            "error"
+          ]
+        },
         "childEntries": {
           "description": "Names directly inside a directory the scan entered, excluding `.` and `..`. Absent for anything else, including a directory that could not be opened: nobody looking is not the same answer as nothing being there.",
           "$ref": "#/$defs/decimalInteger"
@@ -470,6 +483,10 @@
         "maxDepth": {
           "description": "The depth the scan stopped at, when it was limited. A depth-limited scan of an unchanged tree otherwise diffs as a large deletion.",
           "$ref": "#/$defs/decimalInteger"
+        },
+        "administrator": {
+          "description": "Whether the scan could read every directory. Absent means false. Such a scan and an ordinary one are never compared.",
+          "type": "boolean"
         }
       }
     },
@@ -999,8 +1016,8 @@
           }
         },
         "managerScope": {
-          "type": "string",
-          "maxLength": 512
+          "description": "Every command of the plan in words, however many there are.",
+          "type": "string"
         },
         "regenerationCost": {
           "type": "string"
@@ -1284,7 +1301,9 @@
                   "destination-present",
                   "source-disposed",
                   "free-space-read",
-                  "digest-matched"
+                  "digest-matched",
+                  "manager-command",
+                  "manager-verified"
                 ]
               },
               "outcome": {
@@ -1714,72 +1733,6 @@
             "simulated",
             "none"
           ]
-        }
-      }
-    },
-    "elevatedMeasurement": {
-      "description": "Directories an ordinary user's scan could not read, measured afterwards by the system's own du running read-only as root through pkexec or sudo. Kept beside the scan and never added into its totals; their contents are not in the index.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "status"
-      ],
-      "properties": {
-        "status": {
-          "description": "`denied` is a refused or cancelled password prompt; `unavailable` means nothing could ask for administrator rights here.",
-          "type": "string",
-          "enum": [
-            "measured",
-            "denied",
-            "unavailable",
-            "nothing-unreadable"
-          ]
-        },
-        "explanation": {
-          "type": "string"
-        },
-        "accounting": {
-          "type": "string",
-          "enum": [
-            "allocated",
-            "apparent"
-          ]
-        },
-        "measuredAt": {
-          "type": "string"
-        },
-        "directories": {
-          "$ref": "#/$defs/decimalInteger"
-        },
-        "bytes": {
-          "$ref": "#/$defs/decimalInteger"
-        },
-        "skipped": {
-          "description": "Directories asked about and not measured, such as a name that is not valid UTF-8.",
-          "$ref": "#/$defs/decimalInteger"
-        },
-        "more": {
-          "description": "The scan holds more unreadable directories than one request measures.",
-          "type": "boolean"
-        },
-        "largest": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "path",
-              "bytes"
-            ],
-            "properties": {
-              "path": {
-                "$ref": "#/$defs/rawPath"
-              },
-              "bytes": {
-                "$ref": "#/$defs/decimalInteger"
-              }
-            }
-          }
         }
       }
     },

@@ -11,6 +11,7 @@
   "properties": {
     "command": {
       "enum": [
+        "snapshots",
         "snapshots list",
         "snapshots diff"
       ]

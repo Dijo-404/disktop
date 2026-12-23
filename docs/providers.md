@@ -1,12 +1,12 @@
 # Findings and providers
 
-Status: the finding contract and the Phase 3 detectors. See [PLAN.md](../PLAN.md#provider-inventory-for-the-one-release) for the full acceptance matrix.
+The contract every detector follows, and the detectors Disktop ships. See [PLAN.md](../PLAN.md#provider-inventory-for-the-one-release) for the full acceptance matrix.
 
 ## Provider boundary
 
 A provider is a read-only discovery component. It receives a bounded scan or known manager scope through ports and returns `Finding` objects. A finding includes a stable, versioned provider ID, category, evidence, path or manager scope, allocated/apparent size or a manager estimate, confidence, capability, and available action IDs. Provider output is a suggestion, never a deletion command.
 
-The application service deduplicates overlapping findings and creates an immutable action plan. `src/providers` cannot mutate arbitrary files, call `fs.rm`, or invoke cleanup commands. `src/platform/linux/managers` implements fixed-argument manager adapters and their probe, bounded preflight, apply, and verification steps. Even those adapters operate only after the common reviewed action pipeline accepts a plan.
+The application service deduplicates overlapping findings and creates an immutable action plan. `crates/providers` depends only on `disktop-core`, so it has no adapter to run a command or change a file with. `crates/platform/src/managers/` implements fixed-argument manager adapters and their probe, bounded preflight, apply, and verification steps. Even those adapters operate only after the common reviewed action pipeline accepts a plan.
 
 Every new provider must state:
 
@@ -20,7 +20,7 @@ Every new provider must state:
 
 ## What a finding carries
 
-`src/domain/findings.ts` defines the value and the policy; `schemas/cli/v1/common.json`
+`crates/core/src/domain/findings.rs` defines the value and the policy; `schemas/cli/v1/common.json`
 publishes it. Every finding has:
 
 | Field | Meaning |
@@ -44,18 +44,18 @@ publishes it. Every finding has:
 `size.basis` is one of `measured-allocated`, `measured-apparent`,
 `manager-reported`, `stat`, or `unknown`. There is no basis that means "zero
 because nobody looked": a footprint nothing measured is `unknown` and carries
-no number at all, in memory and in JSON. `findingSize` refuses a number with an
+no number at all, in memory and in JSON. `finding_size` refuses a number with an
 `unknown` basis and refuses any other basis without a number, so the rule
 cannot be broken by a provider that forgets it.
 
 A provider does not measure its own directories. It reports the paths, and
-`src/application/footprint.ts` measures them through the `FootprintPort`, which
-reads the helper's scan index. Nothing in `src/providers` walks a tree.
+`crates/app/src/footprint.rs` measures them through the `FootprintPort`, which reads
+the engine's scan index. Nothing in `crates/providers` walks a tree.
 
 ### No duplicate findings
 
 Two providers can legitimately reach the same directory: an Electron detector
-and an IDE detector both see `~/.config/Code/Cache`. `deduplicateFindings`
+and an IDE detector both see `~/.config/Code/Cache`. `deduplicate_findings`
 keeps the broader scope and drops the narrower one when it comes from a
 *different* provider, recording the dropped id in the survivor's evidence so
 nothing disappears silently. A provider is trusted about its own tree, so
@@ -68,8 +68,8 @@ The common capability value is `available`, `missing-tool`, `permission-denied`,
 
 ## The detectors this release ships
 
-Every one is registered in `src/providers/index.ts` and nowhere else, so the
-set a release discovers is readable in one place.
+Each one is a module in `crates/providers/src/`: `dev/`, `caches/`, `storage/`, `apps/`,
+`diagnostics/`, `managers.rs` and `rules.rs`.
 
 | Provider id | What it reads |
 | --- | --- |
@@ -94,16 +94,20 @@ set a release discovers is readable in one place.
 | `diagnostic.crash` | Crash and core dump directories; only a user-owned one is offered. |
 | `diagnostic.open-deleted` | Files deleted while a process still holds them open, which is why `du` and `df` disagree. |
 | `diagnostic.smart` | Each disk's own health report. |
-| `diagnostic.windows-subsystem` | Under WSL, what the default excludes leave out and how to opt into scanning a selected Windows path through `[scan].exclude_windows_mounts`; no cleanup is proposed. |
+| `diagnostic.windows-subsystem` | Under WSL, what the default excludes leave out and how to scan it; no cleanup is proposed. |
 | `diagnostic.per-user` | Owner totals from the stored scan index. `disktop explore PATH --owners` answers the same question for any scanned path. |
-| `managers` | What package and container managers can clean, from the adapters in `src/platform/linux/managers/`: one finding per proposal, carrying the exact command a plan would run. Spans the `package-cache`, `log`, `installed-app`, `container-data`, `old-kernel`, `temporary`, and `crash-dump` categories. A denied manager makes the result incomplete; an absent one does not. |
+| `managers` | What package and container managers can clean, from the adapters in `crates/platform/src/managers/`: one finding per proposal, carrying the exact command a plan would run. Spans the `package-cache`, `log`, `installed-app`, `container-data`, `old-kernel`, `temporary`, and `crash-dump` categories. A denied manager makes the result incomplete; an absent one does not. |
 
 ### What a detector may not do
 
-No provider traverses a tree, runs a command directly, or deletes anything;
-`npm run lint` refuses all three. A provider names paths and the application
-service measures them through the `FootprintPort`. Commands go through the
-`ToolPort`, whose allowlist in `src/platform/linux/tools.ts` is the whole set
+No provider traverses a tree, runs a command directly, or deletes anything. The
+crate graph keeps it that way: `disktop-providers` depends on `disktop-core` alone, so
+the engine and the adapters are out of its reach, and a provider gets every service
+through a port in `crates/core/src/ports/`. The standard library stays reachable, so a
+review still rejects `std::fs` changes and `std::process` in this crate. A provider
+names paths and the application service measures them through the `FootprintPort`.
+Commands go through the `ToolPort`, whose allowlist in `crates/platform/src/tools.rs`
+is the whole set
 of questions a detector can ask: each entry is a complete argument vector, so a
 tool on the list asked to do anything else — `journalctl --vacuum-size`, a
 `flatpak uninstall` — is refused before anything is spawned, exactly as a name
@@ -118,6 +122,13 @@ read it, so the whole result is incomplete and `disktop clean` exits `3`. A
 detector that throws is reported and skipped rather than ending the run, and
 its report carries `ran: false` so it is never mistaken for one that looked
 and found nothing.
+
+One unreadable directory hides only itself. A detector that reads paths is
+registered inside `KeepReadable` (`crates/providers/src/readable.rs`), which keeps
+everything that could be read, adds a `cache-unreadable` warning naming each place
+that could not, and marks the result incomplete. If the file that names a default
+Python version or Rust toolchain is the unreadable one, every version counts as in use.
+The virtual machine detector does the same with its own `vm-directory-unreadable` code.
 
 Two tools cannot be read this cleanly and say so instead of guessing.
 `btrfs subvolume list /` prints the same "Operation not permitted" on a
@@ -141,9 +152,9 @@ reaches a title or a piece of evidence. A title is written to a terminal
 unescaped, and a directory named with an escape sequence would otherwise
 colour the output or split a row in two.
 
-## Provider areas for `1.0.0`
+## Provider areas
 
-| Area | Planned coverage | Action boundary |
+| Area | Coverage | Action boundary |
 | --- | --- | --- |
 | Developer environments | Conda environments and package cache; venvs; pyenv, nvm/fnm, and rustup versions. | Prefer manager-owned removal when available. Otherwise, reviewed Trash for eligible inactive user-owned artifacts. |
 | Project artifacts | `node_modules`, Rust `target`, Python `__pycache__`, `.next`, and configured build outputs across projects. | Show project context and last modification before offering a reviewed action. |
@@ -160,7 +171,7 @@ Provider fixtures should include missing tools, denied paths, overlapping result
 
 A finding names the operations a reviewed plan could later fix for it, and nothing
 more: `availableActionIds` is a suggestion a surface may show, never a capability a
-detector holds. Two rules are applied in `buildFinding` rather than left to each
+detector holds. Two rules are applied where a finding is built (`crates/providers/src/support.rs`) rather than left to each
 detector to remember, so a new detector gets them for free:
 
 - Data that is in use offers no generic action. A browser profile, a model store, an
@@ -173,9 +184,8 @@ detector to remember, so a new detector gets them for free:
   state, such as an installed package or the journal's size, offers nothing.
 
 `clean plan` re-checks the path against the protected-path policy afterwards, and the
-helper checks it again from the other side of the process boundary. The rules here are
-the floor, not the guarantee. `tests/unit/provider-actions.test.mjs` holds every
-built-in detector to them against three fixture homes.
+engine checks it again in its own process. The rules here are the floor, not the
+guarantee.
 
 ## Cleanup rules somebody wrote themselves
 
@@ -188,7 +198,7 @@ and no combination of fields that becomes one. `config.toml` is a file other pro
 write to, and a configuration format that could name a command is a configuration format
 that can be made to run anything.
 
-Roots go through `isRefusedAsAllowedRoot`, the same check that bounds `additional_allowed_roots`,
+Roots go through `is_refused_as_allowed_root`, the same check that bounds `additional_allowed_roots`,
 so a protected system root or a shared container root such as `/home` is refused as the
 file loads. A pattern that is absolute or that holds a `..` segment is refused for the
 same reason: a rule may not reach outside the roots it declares. Patterns match against the path's own text rather than its sanitized rendering, and a
@@ -213,7 +223,7 @@ afterwards. A rule that says "at most twenty gigabytes" and produces a plan for 
 hundred has already failed at the thing the limit was written for; the finding stops at
 the limit and its evidence says it did.
 
-The provider reads a stored scan's index through `IndexSearchPort.entriesUnder`. It never
+The provider reads a stored scan's index through `IndexSearchPort::entries_under`. It never
 walks a tree, never runs a command, and never removes anything. A root no stored scan
 covers makes the result incomplete and names the scan that would fix it, because "nothing
 matched" and "nobody looked" are different answers.

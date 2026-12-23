@@ -1,6 +1,15 @@
 # ADR 0002: Rust child process and the disk-backed index
 
-Status: accepted
+Status: accepted, amended by [ADR 0008](0008-native-rust-and-administrator-scans.md)
+
+Still in force: a separate process owns the walk, the index, the file changes and the
+journal; the index is SQLite on disk; and memory must not grow with the number of files.
+
+Changed in `2.0.0`: there is no Node.js process and no separate `disktop-fs` file. The
+engine is the same `disktop` executable, started as `disktop __engine`, and the client is
+Rust. The figures below were measured on `1.0.0`. **No figure for `2.0.0` has been recorded
+yet.** Where a limit names Node, `tests/performance/` says what is measured now. The rest is
+the original record.
 
 ## Context
 

@@ -1,63 +1,115 @@
 # Architecture
 
-Status: the architecture of the `1.0.0` release candidate, enforced by the lint rules below. [PLAN.md](../PLAN.md) is the product scope and acceptance checklist; this document explains where code belongs and why.
+This describes `2.0.0`, which is in development. [PLAN.md](../PLAN.md) has the scope and
+the open gates. This document says where code belongs and why.
 
-## Dependency direction
+## One executable, two processes
 
-```text
-bin  ──builds──>  composition  ──constructs──>  Linux adapters, providers,
- │                                              storage, native client
- └──runs──>  CLI / TUI / reports                         │
-                    |                                    v
-                    v                            implement ports
-        application use cases --> domain models and policy
-                    |                                    ^
-                    └──────────> ports ──────────────────┘
-                                          native client ──> Rust disktop-fs helper
-```
+Disktop is one Rust executable. It runs in two roles:
 
-`src/domain` contains data types, sizes, path representation, action policy, and errors without I/O. `src/ports` defines the interfaces an application use case needs. `src/application` coordinates inventory, scan, findings, snapshots, action planning, application, undo, and alerts. `src/cli` and `src/tui` call those use cases, and `src/reports` renders what they return. None of them may import a Linux command adapter or the native client to perform a feature directly. The TUI receives its services as one `TuiServices` value (`src/tui/services.ts`), the same services the CLI handlers receive, and its views are pure functions from state to a frame; only `src/tui/render.ts` talks to the terminal.
+- **The client** is what you start: the TUI or a CLI command. It reads the disks, runs the
+  detectors, asks questions and shows results.
+- **The engine** is the same file, started by the client as `disktop __engine`. It walks
+  directory trees, keeps the index, compares files, changes files, and writes the journal.
 
-`src/composition` is the composition root and the only layer permitted to construct an adapter. It imports no surface, and `src/bin` imports it rather than reaching a platform module itself. Every other layer receives what it needs as an argument, which is what makes the prohibitions below enforceable rather than aspirational: if no surface can build an adapter, no surface can quietly use one.
+They talk over pipes, one JSON object per line. [native-protocol.md](native-protocol.md)
+defines it. The engine is a child process, not a service: it ends when the client is done.
 
-The dependency direction is enforced by the layer rules in `eslint.config.mjs` and checked by `tests/unit/dependency-rules.test.mjs`, not by review alone: domain imports nothing outside itself, application reaches adapters only through a port, CLI/TUI/reports cannot import the native client or a Linux adapter or spawn a process, the composition root cannot import a surface, and a provider can neither run a command nor import a destructive filesystem call.
+Two processes are worth the cost. One process owns every file change and the record of it.
+A crash in the interface cannot leave a change half recorded. And a scan with administrator
+rights can run in a process that does nothing else.
 
-The destructive-call rule is anchored to a call's callee. Refusing every property named `rm` would also refuse reading lsblk's removable column, and a rule that fires on data teaches people to route around it rather than to respect it.
+## Crates
 
-`src/platform/linux` implements device, mount, capacity, package, diagnostic, manager, and notification adapters. `src/providers` discovers user-facing findings, particularly development environments, caches, and large application data. `src/storage` owns Disktop's own config, compact snapshots, cached projections, and stored plan metadata. `src/native` communicates with the bundled Rust child process. Linux implementations belong behind ports so the boundary can host a future platform adapter; macOS behavior is outside the Linux `1.0.0` release.
+~~~text
+                         cli  (executable, commands, composition)
+        ┌─────────┬───────┼─────────┬──────────┬─────────┐
+        v         v       v         v          v         v
+       tui     storage  platform  providers  engine     app
+        │         │       │         │          │         │
+        ├──> app  │       │         │          │         │
+        └─────────┴───────┴────> core <────────┴─────────┘
+~~~
 
-## Why there is a Rust helper
+| Crate | What belongs there |
+| --- | --- |
+| `core` | Types, sizes, paths, plans, policy and errors in `domain/`. The traits that adapters implement in `ports/`. No I/O. |
+| `app` | One module per use case: scan, explore, find, plan, apply, undo, alerts. Report renderers in `reports/`. |
+| `storage` | `config.toml`, XDG directories, plans, snapshots, and writing report files. |
+| `platform` | Everything that is Linux: disk inventory, package managers, trusted commands, `sudo`, notifications, and the engine client. |
+| `providers` | Detectors. Each one looks for one kind of thing and returns findings. |
+| `engine` | The walk, the index, duplicate search, file changes and the journal. |
+| `tui` | State, controller, views and widgets. |
+| `cli` | The parser, the commands, text and JSON output, and `composition.rs`. |
 
-Arbitrary-path traversal and mutation need byte-accurate Linux filenames, bounded memory, descriptor-relative path handling, and a single durable journal. `native/disktop-fs` owns those operations, the detailed SQLite index, and duplicate hashing. Node starts it with `spawn` and fixed arguments, then exchanges versioned JSON Lines over pipes. The helper is a child process, not a daemon, npm native addon, or installer-time build step.
+**The crate graph is the layering.** Cargo refuses to build code that uses a crate it does
+not list. So a detector cannot reach the engine, and the TUI cannot reach a Linux adapter.
+In `1.0.0` ESLint rules did this job.
 
-Node may write its own config, snapshots, reports, scan cache metadata, and user timer units. The Rust journal is the **sole durable writer of action history**, including manager-backed operations. The application service is the only entry point that commits a reviewed action plan. Providers only propose findings and plans.
+The graph has a limit: every crate can use the standard library. Review has to catch a file
+change or a started process in `core`, `app`, `providers` or `tui`.
 
-## Data flow by user task
+`crates/cli/src/composition.rs` builds the adapters and passes them to everything else.
+Nothing else builds one. That is what stops a screen or a command from quietly using
+something it should not.
 
-| Task | Flow | Persistent data |
+## How each task flows
+
+| Task | Path | What is stored |
 | --- | --- | --- |
-| Device dashboard | `lsblk -J -b`, `/proc/self/mountinfo`, and `statfs` joined by the Linux inventory adapter, through `InventoryPort` to `application/dashboard.ts`, to the CLI or TUI | Optional cached view. |
-| Tree exploration | `application/scan.ts` through `ScanPort` to the helper's `openat2` walk and SQLite index; `application/explore.ts` through `FileIndexPort` to keyset-paginated `query-index` pages | Current detailed SQLite scan index under `$XDG_CACHE_HOME`, bounded by scan count and byte budget; compact snapshots under `$XDG_DATA_HOME` for growth. |
-| Footprint finding | Detectors in `src/providers` name paths through `PathProbe`, `ToolPort`, `IndexSearchPort` and `PackageInventoryPort`; `application/footprint.ts` merges them and measures every unmeasured path in one pass through `FootprintPort`, which runs a single helper scan into an index of its own and reads each path's own row there | Findings can be recomputed; selected plan is stored separately. Measuring scans never count against `keep_scans`, so they never evict a scan somebody is exploring. |
-| Cleanup | Provider or explicit path to immutable plan, confirmation, revalidation, helper or fixed-argument manager adapter, journal, verification | Expiring reviewed plan and durable native journal. |
-| Report | Application query to JSON/CSV/HTML renderer | Only an explicitly requested output file. |
+| Show disks | `lsblk`, `/proc/self/mountinfo` and `statfs`, joined in `platform/inventory`, then `app::dashboard` | nothing |
+| Scan | `app::scan`, `ScanPort`, engine walk | index in the cache directory, snapshot in the data directory |
+| Explore a scan | `app::explore`, `FileIndexPort`, one page at a time from the engine | nothing |
+| Find things to clean | detectors name paths; `app::footprint` measures them all in one engine scan | a separate small index, so it never pushes out your scan |
+| Change files | `app::plan_action`, a stored plan, a confirmation, `app::apply_action`, engine | plan and journal in the state directory |
+| Run a manager command | the same plan and confirmation, then `platform/managers`; the engine journals it | journal |
+| Report | `app::report`, a renderer | only a file you asked for |
 
-Scans stream progress and can end incomplete. The detailed index stays disk-backed so Node memory does not grow with every file; [adr/0002](adr/0002-native-helper-and-index.md) records the measurements. Snapshots hold directory aggregates and top entries, not copies of all indexed files. Compare snapshots only when root, filesystem identity, excludes, accounting mode, and mount policy match; `application/snapshots.ts` refuses anything else and names every reason, because subtracting two different scopes produces a number that reads exactly like real growth.
+The engine is the only writer of the journal. The client writes its own settings-related
+files: plans, snapshots, reports and user timer units.
 
-Cancellation runs the same way at every layer. The CLI turns Ctrl+C into an `AbortSignal`, the native client sends `cancel` by request ID and keeps reading, and the helper stops at a directory boundary and emits its final event. A partial result is reported as partial with the reason; it is never returned as a smaller tree, and a missing final event is never read as success.
+A scan reports progress while it runs and can end early. The index stays on disk, so memory
+does not grow with the number of files. [ADR 0002](adr/0002-native-helper-and-index.md) has
+the limits.
+
+Stopping works the same way everywhere. The caller cancels a token, the client sends
+`cancel`, and the engine stops at a safe point and sends its last event. A partial result
+says it is partial. A missing last event is never read as success.
+
+## Administrator access
+
+The client always runs as the ordinary user. `AdminPort` in `core` is the only way to ask
+`sudo` for anything about a password, and `platform` implements it.
+
+- **Scan.** The client starts the engine through `sudo` in reader mode. The engine gives up
+  root, keeps the right to read everything, and accepts only a scan.
+- **Change, from the TUI.** The password is checked again. The change itself still runs as
+  the user.
+- **Manager command.** Only that command runs through `sudo`.
+
+[ADR 0008](adr/0008-native-rust-and-administrator-scans.md) explains the choice and its
+risk.
 
 ## Shared contracts
 
-- `RawPath` keeps original bytes as base64 and sanitized display text separately. Display text is never a mutation target. Filenames in the index are stored as bytes.
-- Every filesystem identity, count, byte value, and nanosecond timestamp crossing native IPC or public JSON is a decimal string. Internal arithmetic uses integers without JavaScript number rounding.
-- `Device`, `Partition`, `Filesystem`, and `Mount` are separate concepts. `lsblk` topology, mountinfo, and `statfs` answer different questions.
-- `Entry` distinguishes allocated from apparent bytes and carries device, inode, mount, link count, owner, and timestamps. Hardlinks count once per scan total.
-- `Finding` includes a stable provider ID and version, category, evidence, scope, a labelled size, confidence, capability, and proposed action IDs. `size.basis` is mandatory and has no value meaning "zero because nobody looked": an unmeasured footprint is `unknown` and carries no number. Two detectors reaching the same directory merge, so an estimate is never doubled.
-- `ActionPlan` is immutable, operation-specific, expiring, and revalidated when applied. `ActionResult` separates selected bytes, moved-to-Trash bytes, and observed capacity change.
-- `Capability` must state whether a feature is available or why it is unavailable. Missing tools and permissions are not represented as zero findings.
+- `RawPath` keeps the exact bytes of a path. Its display text is separate and is never used
+  to find a file.
+- Bytes, inode numbers, counts and nanosecond times are decimal strings in JSON.
+- `Device`, `Partition`, `Filesystem` and `Mount` are different things and stay separate.
+- A `Finding` always says how its size was obtained. An unmeasured size is `unknown` and
+  has no number. Two detectors that find the same directory are merged.
+- An `ActionPlan` does not change after review, and it expires.
+- An `ActionResult` keeps selected bytes, bytes moved to Trash and the observed change in
+  free space apart.
+- A `Capability` is available, or says why it is not.
 
-The public CLI schema is under `schemas/cli/v1/` and the helper schema under `schemas/native/v1/` as those contracts are implemented. A change to either requires contract tests and an explicit compatibility decision. See [native-protocol.md](native-protocol.md), [providers.md](providers.md), and [safety.md](safety.md).
+The public JSON is defined in `schemas/cli/v1/` and the engine protocol in
+`schemas/native/v1/`. Change a schema together with its examples, tests and documents. See
+also [providers.md](providers.md) and [safety.md](safety.md).
 
-## Implementation handoff
+## Adding something
 
-For a feature, identify its owning folder, port and schema effects, capability behavior, reversible or irreversible actions, incomplete-result behavior, fixture, and acceptance test. The matching [feature matrix row](../PLAN.md#feature-acceptance-matrix) is the release criterion. Code and documentation should change together.
+Pick the crate. Say which port and schema change, what happens when a tool or permission is
+missing, whether an action can be undone, and what an incomplete result looks like. Find
+the row in the [acceptance matrix](../PLAN.md#feature-acceptance-matrix). Change code and
+documents together.

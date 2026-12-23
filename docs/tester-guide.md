@@ -1,32 +1,33 @@
 # Testing Disktop on real systems
 
-On 2026-10-07 the release owner assigned the remaining SMART hardware health, ZFS,
-WSL and non-cache manager checks to testers after initial publication.
-`disktop@1.0.0` is now available on npm. Those environments remain **unvalidated** in the
-[support matrix](support-matrix.md) until results are reviewed. Automated CI and
-the guarded publishing workflow passed their release gates; postpublication
-verification is tracked separately in the [release record](release-readiness.md).
+Some things can only be checked on real machines. On **2026-10-07** the release owner
+assigned four of them to testers: SMART disk health, ZFS, WSL, and manager actions other
+than package caches. They are **unvalidated** in the [support matrix](support-matrix.md)
+until a result has been reviewed.
+
+There are two versions to know about:
+
+- **`1.0.0`** is published on npm. It needs Node.js 24.21.0 or later in the 24 line, or
+  26.10.0 or later in the 26 line.
+- **`2.0.0`** is in development and not published. It is a different, native program and
+  needs no Node.js to run. A result for `1.0.0` does not count for `2.0.0`, so please say
+  which one you tested.
+
+Both need Linux 5.6 or later to scan and clean up, on x86-64 or ARM64.
 
 ## Get the version under test
 
-Install `1.0.0` from npm as an ordinary account:
+**The published version**, as an ordinary account:
 
 ```sh
 npm install -g disktop@1.0.0
 disktop --version
-disktop --help
-node --version
 uname -srmo
 ```
 
-Supported runtimes are Node 24.21.0+ within Node 24, or Node 26.10.0+ within Node 26.
-Full scanning and cleanup need Linux 5.6+ with `openat2` available. The package
-contains helpers for x86-64 and ARM64 on glibc and musl; it needs no Rust compiler.
-
-To test the tarball directly, use the reviewed release artifact or the
-[registry tarball](https://registry.npmjs.org/disktop/-/disktop-1.0.0.tgz).
-Its SHA-256 is `a2deddd76c137e349370fb839b887baff14b3ec27c649f1ce809616bf8b39acd`.
-Install it into a separate prefix and record its checksum:
+To test the exact tarball, take it from the
+[registry](https://registry.npmjs.org/disktop/-/disktop-1.0.0.tgz). Its SHA-256 is
+`a2deddd76c137e349370fb839b887baff14b3ec27c649f1ce809616bf8b39acd`.
 
 ```sh
 sha256sum /absolute/path/disktop-1.0.0.tgz
@@ -35,11 +36,19 @@ npm install --prefix "$HOME/disktop-acceptance" --ignore-scripts \
 "$HOME/disktop-acceptance/node_modules/.bin/disktop" --version
 ```
 
-For a source build, follow [CONTRIBUTING.md](../CONTRIBUTING.md) and record
-`git rev-parse HEAD`. Released `v1.0.0` names commit
-`3d6448560d19d75b27fce75765819d89f36be09e`; later repository documentation is not
-part of that immutable source or npm artifact. Use the installed command's absolute path when several
-Disktop builds are present, so evidence identifies the artifact actually tested.
+`v1.0.0` is commit `3d6448560d19d75b27fce75765819d89f36be09e`. Later documents in the
+repository are not part of it.
+
+**The development version**, from source. You need Rust and Node.js; see
+[CONTRIBUTING.md](../CONTRIBUTING.md).
+
+```sh
+npm ci && npm run build
+git rev-parse HEAD
+target/debug/disktop --version
+```
+
+If several copies are installed, run the one you mean by its full path.
 
 ## Record useful evidence
 
@@ -50,7 +59,7 @@ matrix row with the same evidence. Report ordinary defects through the
 Follow [SECURITY.md](../SECURITY.md) for exploitable or destructive bugs.
 
 Include the package version, source commit or tarball checksum where applicable,
-distribution, kernel, Node version, installation method, relevant tool versions,
+distribution, kernel, installation method, Node.js version for `1.0.0`, relevant tool versions,
 fixture/setup, exact commands, exit codes, expected behavior and observed behavior.
 Attach relevant sanitized JSON or terminal captures. Remove tokens, credentials,
 private paths and unrelated device identifiers before sharing them.
@@ -76,9 +85,33 @@ Check both a readable health result and a denied reading. A denied device must
 remain explicitly unavailable/incomplete, never appear healthy or contribute a
 made-up zero. A drive reporting failed health should produce a FAILED health
 finding; readable failed-health readings can still be complete.
-Do not run `sudo npx disktop` or grant broad device access for this test; privileged
-read-only Disktop execution requires a root-owned runtime and installation as
-described in [safety](safety.md).
+Do not run `sudo npx disktop`, and do not grant broad device access for this test. Running
+Disktop as root needs an install that root owns, as described in [safety](safety.md). An
+administrator scan does not help here: it only scans directories.
+
+## Administrator scan (2.0.0)
+
+This is new and unvalidated. Use a machine where you may use `sudo`.
+
+```sh
+target/debug/disktop scan / --no-sudo
+target/debug/disktop scan / --sudo
+target/debug/disktop snapshots list --json
+```
+
+1. The second scan should list fewer unreadable directories than the first, ideally none.
+   Its snapshot should say `"administrator": true`.
+2. `target/debug/disktop snapshots diff` should refuse to compare the two.
+3. While the second scan runs, find the process with `--reader` in its command line. In
+   `/proc/PID/status`, `Uid` should be yours, and `CapPrm` and `CapEff` should be
+   `0000000000000004`.
+4. Run `target/debug/disktop` and start a scan. Try a wrong password, then Esc, then the
+   right one. Try an account that may not use `sudo`.
+5. In a temporary directory, move a test file to Trash from the TUI. Disktop should ask for
+   the password again, even right after the scan. A wrong password must change nothing.
+
+Record your distribution, the output of `sudo --version`, and whether `/` is Btrfs with
+snapshots. Never include your password, or a recording that shows you typing it.
 
 ## ZFS snapshots
 
@@ -104,9 +137,10 @@ and sizes; do not scan the whole Windows drive for this check.
 
 1. Run `disktop devices --json` and the diagnostic command above. Mounted Windows
    storage and WSL diagnostics should be identifiable.
-2. With the default configuration, scanning that fixture below `/mnt/c` must report
-   its exclusion rather than claim a complete reading of it.
-3. In `config.toml`, set `exclude_windows_mounts = false` under `[scan]`, then select
+2. With the default configuration, a `1.0.0` scan of that fixture below `/mnt/c` must report
+   its exclusion rather than claim a complete reading of it. In `2.0.0`, naming the path is
+   enough to scan it; a scan of `/` must still leave `/mnt/c` out.
+3. For `1.0.0`, in `config.toml`, set `exclude_windows_mounts = false` under `[scan]`, then select
    the same fixture explicitly:
 
    ```sh
@@ -115,8 +149,8 @@ and sizes; do not scan the whole Windows drive for this check.
    ```
 
    Check names, apparent sizes and completeness against the fixture. Preserve any
-   other configured excludes. Naming the path or using `--cross-filesystems` alone
-   does not disable the Windows exclusion. Restore your prior setting afterwards.
+   other configured excludes. In `1.0.0`, naming the path or using
+   `--cross-filesystems` alone does not disable the Windows exclusion. Restore your prior setting afterwards.
 
 ## Non-cache manager actions
 

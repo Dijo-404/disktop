@@ -1,13 +1,31 @@
 # Security policy
 
-Disktop inspects storage and can act on files after review. Treat a bypass of protected paths, unintended deletion, restore corruption, command injection, or an incorrect cleanup preview as a security issue.
+Disktop reads your disks and can change files after you review a plan. Please treat these
+as security problems:
+
+- a way around protected paths, or a file removed that nobody reviewed;
+- a cleanup preview that does not match what happens;
+- a damaged restore;
+- a command built from a file name or from a plan file;
+- a password that reaches a log, a file, an argument or an error message;
+- an administrator scan that can write, delete, or do anything except scan.
+
+[docs/threat-model.md](docs/threat-model.md) lists the risks that are already known and
+accepted.
 
 ## Supported versions
 
-Security fixes are made for the latest published release, starting with `1.0.0`. Development snapshots and CI artifacts are not supported releases.
+Security fixes go to the latest published release. That is `1.0.0` today. `2.0.0` is in
+development. Builds from this repository and CI artifacts are not supported releases.
 
 ## Private reporting
 
-Use the repository's **Report a vulnerability** option under the GitHub Security tab if it is enabled. Include the affected commit or version, Linux distribution and kernel, a minimal reproduction in a temporary sandbox, and the observed versus expected behavior. Do not include real filenames, home paths, credentials, or user data. If private vulnerability reporting is unavailable, contact the repository owner through a private channel before opening a public issue for an exploitable bug.
+Use **Report a vulnerability** under the repository's Security tab, if it is there.
+Otherwise contact the repository owner privately before you open a public issue.
 
-Please do not run a destructive reproduction on a real filesystem. Maintainers will reproduce filesystem behavior in a temporary sandbox, mount namespace, or VM and coordinate disclosure after a fix is ready.
+Include the version or commit, your distribution and kernel, how Disktop was installed, the
+steps in a temporary directory, and what you expected. Leave out real file names, home
+paths, passwords and other personal data.
+
+Do not reproduce a destructive bug on real files. Maintainers use temporary directories,
+mount namespaces or virtual machines, and agree on disclosure after a fix is ready.

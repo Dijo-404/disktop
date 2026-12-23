@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "id": "plan-manager",
+  "operation": "manager",
+  "createdAt": "2026-10-01T09:00:00.000Z",
+  "expiresAt": "2026-10-01T10:00:00.000Z",
+  "providerId": "managers",
+  "findingId": "managers:docker",
+  "scopeSummary": "Stopped containers",
+  "reversibility": "irreversible",
+  "permission": "user",
+  "exactItemCount": "1",
+  "selectedBytes": "1024",
+  "manager": {
+    "action": "docker.remove-stopped-containers",
+    "parameters": {},
+    "items": [
+      {
+        "id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "bytes": "1024"
+      }
+    ],
+    "count": {
+      "kind": "exact",
+      "value": "1"
+    },
+    "estimatedBytes": "1024",
+    "preview": "listed"
+  },
+  "warnings": [
+    "This cannot be undone. The bytes are released rather than moved, and no journal entry can bring them back."
+  ]
+}

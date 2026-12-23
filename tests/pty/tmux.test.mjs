@@ -1,21 +1,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { test } from "node:test";
+import { terminalHome } from "../support/binary.mjs";
+import { PROGRAM } from "../support/terminal.mjs";
 
-/**
- * Inside tmux, as a person would use it: what the pane actually shows after
- * keys, after the window is resized, and after quitting. tmux is the terminal
- * here, so this checks what was drawn, not what was written.
- */
-
-const ENTRY = resolve("dist/bin/disktop.js");
+const SERVER = `disktop-test-${process.pid}`;
 
 function tmux(...args) {
-  return spawnSync("tmux", ["-L", "disktop-test", ...args], { encoding: "utf8" });
+  return spawnSync("tmux", ["-L", SERVER, "-f", "/dev/null", ...args], { encoding: "utf8" });
 }
 
 function haveTmux(context) {
@@ -44,7 +37,7 @@ test("the TUI draws, redraws on resize, and hands the pane back inside tmux", as
   if (!haveTmux(context)) {
     return;
   }
-  const home = mkdtempSync(join(tmpdir(), "disktop-tmux-"));
+  const home = terminalHome();
   const environment = [
     `HOME=${home}`,
     `XDG_CONFIG_HOME=${home}/config`,
@@ -57,35 +50,30 @@ test("the TUI draws, redraws on resize, and hands the pane back inside tmux", as
   try {
     const started = tmux(
       "new-session", "-d", "-s", "disktop", "-x", "80", "-y", "24",
-      `env ${environment} ${process.execPath} ${ENTRY}; echo "exited with $?"; sleep 30`,
+      `env ${environment} ${PROGRAM}; echo "exited with $?"; sleep 30`,
     );
     assert.equal(started.status, 0, started.stderr);
 
-    const first = await pane(/MOUNT/);
-    assert.match(first, /Disktop/);
-    assert.match(first, /MOUNT/);
+    const first = await pane(/Disktop[^]*Disks[^]*free/i);
     for (const line of first.split("\n")) {
       assert.ok([...line].length <= 80, `a row is wider than the pane: ${JSON.stringify(line)}`);
     }
 
     tmux("send-keys", "-t", "disktop", "2");
-    assert.match(await pane(/Nothing has been scanned here yet/), /Nothing has been scanned here yet/);
+    await pane(/Nothing (has been )?scanned/);
 
     tmux("resize-window", "-t", "disktop", "-x", "60", "-y", "18");
-    const narrow = await pane(/Nothing has been scanned/);
-    assert.match(narrow, /Explore/, "the tab bar survives a narrower window");
-    assert.match(narrow, /Nothing has been scanned/, "and so does the view");
+    await pane(/Explore[^]*Nothing (has been )?scanned/);
 
     tmux("resize-window", "-t", "disktop", "-x", "30", "-y", "8");
-    assert.match(await pane(/needs at least/), /needs at least/, "below the minimum it says so");
+    await pane(/at least/);
 
     tmux("resize-window", "-t", "disktop", "-x", "100", "-y", "30");
     tmux("send-keys", "-t", "disktop", "q");
     const after = await pane(/exited with [03]/);
     assert.match(after, /exited with [03]/, "q leaves with a documented status");
-    assert.doesNotMatch(after, /MOUNT/, "the alternate screen is gone and the shell's screen is back");
+    assert.doesNotMatch(after, /Explore/, "the alternate screen is gone and the shell's screen is back");
   } finally {
     tmux("kill-server");
-    rmSync(home, { recursive: true, force: true });
   }
 });

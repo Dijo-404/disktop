@@ -18,6 +18,11 @@ Rules the schemas enforce rather than merely document:
 - `status: "error"` requires an `error` object; any other status requires `data`;
   `status: "incomplete"` requires at least one warning.
 - A missing tool or denied permission is a `capability`, never a zero.
+- `scan` and every snapshot scope say in `administrator` whether the scan could read
+  every directory; absent means it ran as the ordinary user. A scan that wanted
+  administrator access and ran without it carries the warning `scan-not-administrator`.
+  The separate `elevated` measurement of version 1.0.0 is gone: `scan --sudo` now indexes
+  protected directories like any other.
 
 Each command's file narrows the envelope for that command; `error.json` covers a
 command that cannot produce its payload, including one that is declared but not yet

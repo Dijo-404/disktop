@@ -5,6 +5,6 @@
   "event": "error",
   "error": {
     "code": "request-too-large",
-    "message": "Request exceeds 1 MiB"
+    "message": "Request exceeds 64 MiB"
   }
 }

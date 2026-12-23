@@ -1,25 +1,14 @@
-/**
- * What the journal says after the helper stops in the middle.
- *
- * The gate asks for honest partial results and no unjournaled success. Both
- * are checked here by killing the real helper while it is working through a
- * list of targets and then reading the journal back through the same
- * `journal-reconcile` operation Disktop itself uses.
- *
- * Every tree lives under the system temporary directory and holds nothing but
- * fixture bytes.
- */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { after, test } from "node:test";
+import { BINARY, encode, request } from "../support/binary.mjs";
 import { compileBundle } from "../support/schemas.mjs";
 
 const validators = compileBundle("schemas/native/v1");
-const binary = resolve("native/disktop-fs/target/debug/disktop-fs");
 const sandboxes = [];
 
 after(async () => {
@@ -41,9 +30,6 @@ async function sandbox(targets) {
   return { root, paths };
 }
 
-const encode = (text) => Buffer.from(text, "utf8").toString("base64");
-
-/** The fingerprint a reviewed plan would have recorded for a live path. */
 async function fingerprint(path) {
   const { lstat } = await import("node:fs/promises");
   const reading = await lstat(path, { bigint: true });
@@ -57,13 +43,9 @@ async function fingerprint(path) {
   };
 }
 
-/**
- * Run one request against the helper and kill the process the moment
- * `stop(events)` says to. Returns every event it managed to write.
- */
 function runUntil(request, stop) {
   return new Promise((done, fail) => {
-    const child = spawn(binary, [], { stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn(BINARY, ["__engine"], { stdio: ["pipe", "pipe", "pipe"] });
     const events = [];
     let buffer = "";
     let killed = false;
@@ -81,9 +63,6 @@ function runUntil(request, stop) {
             killed = true;
             child.kill("SIGKILL");
           } else if (event.event === "complete" || event.event === "error") {
-            // The helper keeps reading stdin until the client goes away, so
-            // the stream is closed once the request it was given has settled.
-            // Closing it earlier would cancel the very work under test.
             child.stdin.end();
           }
         }
@@ -96,11 +75,6 @@ function runUntil(request, stop) {
   });
 }
 
-function request(operation, requestId, operationArguments) {
-  return { protocolVersion: 1, requestId, operation, arguments: operationArguments };
-}
-
-/** Reconcile, then read the whole journal back. */
 async function journal(root) {
   const { events } = await runUntil(
     request("journal-reconcile", "journal-1", {
@@ -186,14 +160,9 @@ test("nothing moved without a journal record saying so", async () => {
   for (const path of paths) {
     const outcome = journalled.get(path);
     if (existsSync(path)) {
-      // Still where it was: the journal may say nothing about it, or say it was
-      // skipped or uncertain, but it must never claim it completed.
       assert.notEqual(outcome, "completed", `${path} is still here and the journal says it moved`);
       continue;
     }
-    // Gone from its original path: the journal has to account for it. An item
-    // the helper moved without writing anything down is the failure this whole
-    // design exists to prevent.
     assert.ok(
       outcome === "completed" || outcome === "uncertain",
       `${path} is gone and the journal says '${outcome ?? "nothing"}'`,
@@ -232,12 +201,6 @@ test("an action that finished is complete, and every item in it is accounted for
   }
 });
 
-/**
- * A sandbox of identical copies, plus the one that is kept.
- *
- * Every copy holds the same bytes, so each one is a legitimate replacement
- * and the only thing that stops the helper is being killed.
- */
 async function duplicateSandbox(copies) {
   const root = await mkdtemp(join(tmpdir(), "disktop-recovery-link-"));
   sandboxes.push(root);
@@ -294,9 +257,6 @@ test("a hardlink replacement leaves every reviewed name holding the right bytes,
     (seen) => seen.filter((event) => event.event === "item-result").length >= 3,
   );
 
-  // Whether an item ran, was about to run, or never started, its name is
-  // still there and still holds the content. The exchange is what guarantees
-  // this: the name goes from one valid inode straight to the other.
   const expected = "y".repeat(8192);
   for (const path of [keep, ...paths]) {
     assert.ok(existsSync(path), `${path} stopped existing`);
@@ -315,9 +275,6 @@ test("a killed hardlink replacement leaves no staging name behind in the directo
   const { readdir } = await import("node:fs/promises");
   const names = await readdir(join(root, "work"));
   const staging = names.filter((name) => name.startsWith(".disktop-link"));
-  // A kill between the link and the exchange can leave exactly one staging
-  // name: the kernel offers no way to make those two steps one. More than one
-  // would mean the helper is not cleaning up after itself between items.
   assert.ok(staging.length <= 1, `staging names left behind: ${JSON.stringify(staging)}`);
 });
 
@@ -365,8 +322,6 @@ test("a move killed mid-action never reads as complete and never loses a source"
   assert.ok(record, "the interrupted move is in the journal");
   assert.notEqual(record.state, "complete");
 
-  // Every source is either still where it was or in Trash. Nothing is gone:
-  // the source is only touched after its copy is published and verified.
   const { readdir } = await import("node:fs/promises");
   const trashed = existsSync(join(root, "trash", "files"))
     ? await readdir(join(root, "trash", "files"))
@@ -391,8 +346,6 @@ test("a killed move leaves no half-written file under a published name", async (
   const arrived = await readdir(join(root, "elsewhere"));
   for (const name of arrived) {
     if (name.includes(".disktop-partial")) {
-      // A kill during the copy can leave exactly this: a staged name the
-      // publish never reached. It is not a published name, which is the point.
       continue;
     }
     assert.equal(
@@ -403,10 +356,9 @@ test("a killed move leaves no half-written file under a published name", async (
   }
 });
 
-/** Begin a manager action, mark its command started, and kill the helper before it finishes. */
 function killAfterStarted(root) {
   return new Promise((done, fail) => {
-    const child = spawn(binary, [], { stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn(BINARY, ["__engine"], { stdio: ["pipe", "pipe", "pipe"] });
     const journalDirectory = encode(join(root, "state"));
     let buffer = "";
     let actionId;
@@ -462,11 +414,6 @@ test("a manager command that started and never reported back is uncertain, and s
   assert.equal(again.reconciled, "0", "reconciling twice changes nothing");
 });
 
-/**
- * Every event the real helper writes for an item it refuses is one the
- * published schema accepts. The item reasons the copying and linking actions
- * use were missing from the schema's list, and nothing compared the two.
- */
 test("the item reasons the helper emits are all in the published schema", async () => {
   const root = await mkdtemp(join(tmpdir(), "disktop-recovery-reasons-"));
   sandboxes.push(root);
@@ -525,14 +472,6 @@ test("the item reasons the helper emits are all in the published schema", async 
   assert.deepEqual(reasons.sort(), ["content-changed", "destination-exists"]);
 });
 
-/**
- * A crash can leave the journal's last write torn. The journal is SQLite in
- * WAL mode with `synchronous = FULL`: every record is committed by an fsynced
- * frame before the syscall it describes, and a frame whose checksum does not
- * hold is ignored on the next open. A torn tail therefore loses at most the
- * write that was tearing, never an earlier record, and never stops the
- * journal from opening.
- */
 test("a torn tail on the journal loses nothing that was recorded before it", async () => {
   const { appendFile, stat } = await import("node:fs/promises");
   const { root, paths } = await sandbox(40);
@@ -543,8 +482,6 @@ test("a torn tail on the journal loses nothing that was recorded before it", asy
   const wal = join(root, "state", "journal-v1.sqlite-wal");
   assert.ok(existsSync(wal), "a killed helper leaves its write-ahead log behind");
   const before = (await stat(wal)).size;
-  // Half a frame of what a dying write would leave: a header-shaped start
-  // and nothing that checks out.
   await appendFile(wal, Buffer.concat([Buffer.from([0x37, 0x7f, 0x06, 0x82]), Buffer.alloc(2000, 0xa5)]));
   assert.ok((await stat(wal)).size > before);
 

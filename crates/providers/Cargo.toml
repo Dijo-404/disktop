@@ -1,0 +1,13 @@
+[package]
+name = "disktop-providers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+disktop-core.workspace = true
+serde_json.workspace = true

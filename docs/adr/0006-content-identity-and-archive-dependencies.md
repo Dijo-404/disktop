@@ -2,6 +2,9 @@
 
 Status: accepted
 
+Unchanged in `2.0.0`. `content.rs` is now `crates/engine/src/content.rs`, and the tool
+allowlist is `crates/platform/src/tools.rs`. Paths below are from `1.0.0`.
+
 ## Context
 
 Phase 5 adds four features that have to answer a question about file content: finding

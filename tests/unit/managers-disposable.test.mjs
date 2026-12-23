@@ -1,4 +1,3 @@
-/** Wrapper shutdown tests use a local Docker stub and never start a container. */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { access, chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
