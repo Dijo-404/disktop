@@ -1,6 +1,11 @@
 # ADR 0001: Terminal renderer
 
-Status: accepted
+Status: superseded by [ADR 0008](0008-native-rust-and-administrator-scans.md)
+
+This describes `1.0.0`. In `2.0.0` the interface is Rust, drawn with `ratatui` and
+`crossterm` in `crates/tui`. The text below, including its paths and tests, is the original
+record. Its reason for rejecting `ratatui` no longer applies, because the CLI moved to Rust
+too.
 
 ## Context
 

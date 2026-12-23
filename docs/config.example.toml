@@ -21,11 +21,15 @@ notify = false
 cross_filesystems = false
 # "allocated" counts st_blocks * 512; "apparent" counts st_size.
 accounting = "allocated"
-# Exclude /mnt/c and /mnt/wsl even if their path is selected explicitly.
-# Set false to scan one of those paths. The WSL diagnostic offers no cleanup.
+# "ask" offers an administrator scan, which reads every directory and changes
+# nothing. Only a command run by hand in a terminal asks. "never" turns it off.
+administrator = "ask"
+# Adds /mnt/c and /mnt/wsl to the excludes below.
 exclude_windows_mounts = true
+# Paths a scan leaves out. When you scan one of these paths, or something inside
+# it, that exclude does not apply to that scan.
 excludes = ["/proc", "/sys", "/dev", "/run"]
-# Byte budget for the helper's index, one file per scan. When the files grow
+# Byte budget for the engine's index, one file per scan. When the files grow
 # past it, whole older scans are removed, oldest first; the newest scan is never
 # the one removed.
 max_index_bytes = 2147483648  # 16 MiB to 1 TiB

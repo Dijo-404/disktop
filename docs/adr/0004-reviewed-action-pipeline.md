@@ -1,6 +1,12 @@
 # ADR 0004: One reviewed action pipeline and one durable journal
 
-Status: accepted
+Status: accepted, amended by [ADR 0008](0008-native-rust-and-administrator-scans.md)
+
+The decision still holds: one path for every change, and one journal. In `2.0.0` the
+"helper" is `disktop __engine`, plans are applied in `crates/app/src/apply_action.rs`, the
+crate graph replaces the ESLint rules, and the protected-path lists live once, in
+`crates/core/src/domain/protected_paths.rs`. The engine still applies them itself. The TUI
+asks for the password again before every change. The text below is the original record.
 
 ## Context
 

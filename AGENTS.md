@@ -1,173 +1,154 @@
 # Agent guide for Disktop
 
-Read [PLAN.md](PLAN.md) before implementation. It is the product scope, target folder structure, interface map, phase gates, and acceptance checklist. **Phases 0 through 8 are complete under the release owner's dated manual-check deferral; `1.0.0` is published and independently verified.** The [release record](docs/release-readiness.md) identifies the immutable tag/artifact, the original workflow's registry-check failure and subsequent successful verification. Never move `v1.0.0`, rebuild its published artifact or republish that version. The GitHub Packages mirror `@dijo-404/disktop@1.0.0` is not a rebuild: `scripts/mirror-github-package.mjs` takes the published npm tarball, changes only its package name, and proves the rest unchanged; `.github/workflows/mirror-github-packages.yml` publishes it once, behind the same protected environment. The contracts are normative and enforced:
-`schemas/cli/v1/` and `schemas/native/v1/` define public JSON and the helper protocol,
-`src/domain/paths.ts` and `src/domain/protected-paths.ts` define path bytes and the refusal
-policy, `src/storage/` defines configuration, `eslint.config.mjs` enforces the dependency rule,
-`tests/fixtures/generate.mjs` builds the filesystem shapes, and `docs/threat-model.md` plus
-`docs/adr/` record the reasoning. Change a contract and its schema, examples, tests, and docs
-in the same commit.
+Disktop shows what fills Linux disks and frees space safely. It is one native Rust
+executable, `disktop`, with a TUI, a CLI and JSON output.
 
-The TypeScript CLI implements every command in `src/cli/parser.ts` — `devices`, the `--json`
-dashboard, `alerts check`, `scan`, `explore`, `snapshots list|diff`, `clean`, `clean plan`,
-`clean apply`, `history`, `undo`, `find duplicates|stale|empty|broken`, `report`,
-`completion`, and `timer install|uninstall` — and the full TUI (`src/tui/`, all six tabs)
-against real `lsblk`, `/proc/self/mountinfo`, `statfs`, manager, and helper readings. The
-Rust helper implements every operation in `schemas/native/v1/request.json`. Use the package
-scripts for checks and the phase gates in the plan for feature completion.
+Read [PLAN.md](PLAN.md) for scope and open gates,
+[docs/architecture.md](docs/architecture.md) for where code belongs, and
+[docs/safety.md](docs/safety.md) before touching anything that changes files.
 
-Phase 7's contracts: the TUI reaches only `TuiServices` (`src/tui/services.ts`), the same
-application services the CLI handlers get, and can do nothing a command cannot. Views are
-pure functions from state to a `Frame` of exactly the terminal's rows, measured in cells
-with `src/tui/text.ts`; only `src/tui/render.ts` writes escapes, always through
-`noFormat`, and strips controls from every span. Every piece of TUI work is a task in
-`src/tui/controller.ts` with its own `AbortController` and a generation check, so a stale
-answer never overwrites a newer one, and a task that changes the disk is never abandoned —
-leaving waits for it to journal. No single key mutates anything: `c` opens a review, `y`
-applies a reversible plan, an irreversible one needs `yes` typed. Reports are pure
-renderers in `src/reports/` (CSV formula-neutralised, HTML escaped with a no-script CSP),
-written through `src/storage/report-files.ts`, which never replaces an existing file.
-Completions are generated from `COMMANDS`, like help.
+## Release state
 
-Phase 8's packaging contract: `vendor/bin/disktop-fs-linux-{x64,arm64}-{gnu,musl}` plus
-`SHA256SUMS` are what `scripts/build-release.mjs` produces, what `src/native/locator.ts`
-verifies, and what both workflows check; `tests/unit/release-contract.test.mjs` fails if
-any of them names a different helper. `package.json` `files` is an allowlist checked by
-`tests/package/package.test.mjs` against the packed tarball, which it then installs and
-runs. `prepublishOnly` refuses outside the guarded publish workflow.
+- **`1.0.0` is published and immutable.** npm published it on 2026-10-07 and it was
+  verified independently. The [release record](docs/release-readiness.md) names its tag,
+  commit and tarball. It also records that the original workflow's registry check failed
+  and that later verification succeeded. Never move `v1.0.0`, rebuild its artifact, or
+  publish that version again. It was TypeScript with a Rust helper; that source is only at
+  the tag.
+- **The GitHub Packages mirror `@dijo-404/disktop@1.0.0` is not a rebuild.**
+  `scripts/mirror-github-package.mjs` takes the published npm tarball, changes only its
+  package name, and proves the rest unchanged.
+  `.github/workflows/mirror-github-packages.yml` published it once, behind the protected
+  `npm-publish` environment. Do not run it again.
+- **`2.0.0` is in development and not released.** Do not claim a test, platform or
+  publication result for it that you have not seen. Evidence from `1.0.0` does not carry
+  over.
+- **Release rule.** A release needs the open gates in PLAN.md, a reviewed commit with green
+  CI, the release owner's decision, and approval of the protected publish workflow. After
+  publishing, a registry install and the provenance are verified. `prepublishOnly` refuses
+  anywhere else.
+- **Deferred manual checks.** On **2026-10-07** the release owner deferred four checks to
+  testers: real SMART health, ZFS, WSL, and manager actions other than package caches. They
+  are still **unvalidated**. Keep them so in
+  [docs/support-matrix.md](docs/support-matrix.md) until a tester supplies evidence
+  ([guide](docs/tester-guide.md)). The deferral does not mark any of them passed. It waives
+  no automated safety, CI, advisory, performance or package gate.
 
-Mount policy and read-only escalation: without `crossFilesystems` a scan stays on the
-root's filesystem, which includes its other mounts showing a part of it nothing else in
-the scan reaches (`native/disktop-fs/src/mounts.rs` decides from mountinfo: same
-superblock, non-overlapping mount roots); another filesystem or a repeating bind mount is
-refused. Snapshots record `sameFilesystemMounts`, and scans under different policies are
-never compared. A directory with no child count was never entered and is shown as
-unknown, never as its own bytes. "Which scan covers this path" is `scanReaches` in
-`src/domain/paths.ts`, which honours excludes and skipped mounts; nothing else decides
-it. The only read-only escalation is `src/platform/linux/elevated.ts`: the system's
-root-owned `du` with fixed flags over index paths, through pkexec or sudo. Disktop's own
-helper never runs as root from a user-writable install, and measured sizes are kept
-beside a scan (`src/storage/elevated.ts`), never added to its totals.
+## Layout
 
-Phase 6's contracts: a manager plan holds an action id, its items, and its parameters, and
-its argv is derived from them by the fixed templates in `src/domain/managers.ts` every time
-it is read; no command is ever stored or read back from a plan file. Adding a manager action
-means a template, an item pattern, and an adapter in `src/platform/linux/managers/` that
-discovers and previews through the `ToolPort`, preflights live, and verifies by asking the
-manager again. The `ToolPort` allowlist matches whole argument vectors, because a prefix
-lets a question become a change. The executor journals a manager action through one helper
-session — `manager-begin`, `manager-append started` before each spawn and `finished` after,
-`manager-finish` — and a command that started and never finished is `uncertain`. Only a
-root-privilege command is escalated, by `src/platform/linux/privilege.ts`; under EUID 0
-Disktop changes no file itself. A named container volume is never offered. A reviewed
-directory carries a digest of its whole subtree (`inspect`), checked again before it is
-touched, and a directory with a mount below it is never a target. See
-[adr/0007](docs/adr/0007-manager-adapters-and-scoped-privilege.md).
+| Crate | Holds | Depends on |
+| --- | --- | --- |
+| `crates/core` | Domain types, policy, and the ports. No I/O. | nothing of ours |
+| `crates/app` | Use cases and report renderers. | core |
+| `crates/storage` | Config, XDG paths, plans, snapshots, report files. | core |
+| `crates/platform` | Linux adapters: inventory, managers, `sudo`, the engine client. | core |
+| `crates/providers` | Detectors that return findings. | core |
+| `crates/engine` | Tree walk, index, hashing, file changes, the journal. | core |
+| `crates/tui` | The full-screen interface. | core, app |
+| `crates/cli` | The executable, the commands, the composition root. | all |
 
-Phase 4's contracts: a plan is the authority an apply runs on. `src/domain/actions.ts`
-builds it, fixes its operation, and gives it an expiry; `src/storage/plans.ts` stores it
-byte-exactly under `$XDG_STATE_HOME`; `src/application/apply-action.ts` is the only place it
-becomes an action. `--permanent` acknowledges a plan that is already irreversible and is
-refused on a Trash plan rather than read as an upgrade. The helper repeats every check from
-its own side — its `PROTECTED_ROOTS` and `SHARED_CONTAINER_ROOTS` in `native/disktop-fs/src/guard.rs`
-are deliberate duplicates of `src/domain/protected-paths.ts` and change in the same commit.
-Identity is device, inode, kind, size, and modification time; `mountId` is context and is not
-compared, because Node cannot read it. The private journal records that full fingerprint
-for undo and available birth time to distinguish recycled staging inodes; old records
-without enough identity remain readable but authorise no mutation. Runtime staging pins
-its inode with an open descriptor until publication or cleanup. Every item is journalled twice, intent before the
-syscall and outcome after, which is what makes a crash legible: an item holding only an intent
-is `uncertain`, and so is the action holding it. A result keeps selected bytes, bytes moved to
-Trash, and the two free-space readings apart, and never folds them into one number. A new
-mutation extends `run_action` in `native/disktop-fs/src/actions.rs`; it does not add a path
-around it.
-
-Phase 5's contracts: a digest groups candidates and a byte compare authorises a
-mutation, and the two are different functions in `native/disktop-fs/src/content.rs`
-for that reason. Every operation that releases one copy of something because
-another copy exists re-opens both files and compares them in full immediately
-before the syscall; no flag, size, or configuration skips it. See
-[adr/0006](docs/adr/0006-content-identity-and-archive-dependencies.md).
-
-A plan fixes everything apply time may not choose. `destination` and
-`sourceDisposition` belong to `move` and `compress` and to nothing else;
-`keepPath` belongs to `dedup-hardlink` and names the copy that survives rather
-than leaving it to entry order; `ruleHash` identifies the cleanup rule a plan
-came from, and an apply refuses a plan whose rule has since been edited.
-A move or compress is exactly as reversible as what it does to its source, and
-`src/domain/actions.ts` derives that rather than believing a stored file.
-A destination is judged by `classifyDestination`, which is deliberately not
-`classifyGenericTarget`: the allowlist bounds what Disktop may remove and cannot
-bound where it may write, because a cross-disk move means writing outside it.
-
-Anything that publishes an output stages it, verifies it, publishes it with a
-rename that refuses to overwrite, and only then touches the source. A move is
-verified by reading the written bytes back off the device after an `fsync`; a
-compression is verified by decompressing it. The journal item's `destination` is
-where the **source** went, never where the output was published, which is what
-makes `undo` work and what makes a permanent disposition record nothing to come
-back from. An undo restores the source and leaves the published output where it
-is, because removing it is a plan somebody reviews.
-
-`find stale` measures modification time and says so: no index column holds an
-access time, and on a `relatime` or `noatime` mount one would not mean what a
-reader would take it to mean. Options nobody could read are `unknown`, never
-`maintained`.
-
-A `[[rules]]` block is data and only data. There is no field for a command and
-no combination of fields that becomes one, because `config.toml` is a file other
-programs can write to. A rule's limits are enforced during selection, not checked
-afterwards.
-
-Phase 3's contracts: a `Finding` lives in `src/domain/findings.ts` with the policy that
-merges two of them. `size.basis` is mandatory and there is no basis meaning "zero because
-nobody looked": an unmeasured footprint is `unknown` and carries no number. No provider
-traverses a tree, runs a command, or deletes; it names paths and
-`src/application/footprint.ts` measures them in one pass through the `FootprintPort`.
-Commands go through the `ToolPort`, whose allowlist in `src/platform/linux/tools.ts` is the
-whole set of programs Disktop can run. A `permission-denied` detector makes the whole result
-incomplete and `disktop clean` exit `3`; a `missing-tool` one does not, because the feature is
-absent rather than hidden. Detectors are registered in `src/providers/index.ts` and nowhere
-else.
-
-Phase 2's contracts: `scan` and `query-index` take an `indexDirectory` because a query usually
-runs in a different helper process from the scan that wrote the index. A directory row's byte
-totals are its whole subtree and a file row's are its own, so per-extension totals cover
-regular files only. A second hardlink is indexed with `shared: true` and its bytes reported as
-`sharedBytes`, never added. A result with `complete: false` is invalid without a warning
-saying what was missed. `npm run bench` measures the budget in
-`docs/adr/0002-native-helper-and-index.md`; a regression is investigated, not restated.
-
-## Release rule
-
-All requested Linux capabilities must pass the plan's acceptance matrix before one initial public npm release, `1.0.0`. Internal phases and CI artifacts are not public releases. The macOS adapter boundary is required; a macOS implementation is outside this Linux scope.
-
-The release owner's **2026-10-07 instruction** defers the remaining real SMART health,
-ZFS, WSL and non-cache manager mutation checks until testers run them after the
-initial publication. Keep their status unvalidated in `docs/support-matrix.md`;
-see `docs/release-readiness.md` and `docs/tester-guide.md`. All automated safety,
-CI, advisory, performance and exact-package gates, reviewed source and protected
-workflow approval remain required. This exception does not mark a deferred test passed.
-
-## Architecture boundaries
-
-- `src/domain` is pure data and policy. `src/application` uses ports. Linux adapters, providers, storage, and the native client implement ports. CLI and TUI call application services only.
-- `src/composition` is the only layer allowed to build an adapter. Everything else, including `src/bin`, receives its services as arguments. Adding a feature means wiring it there, not importing a platform module from a surface.
-- Providers discover findings and propose plans. They never delete or invoke cleanup commands directly.
-- The Rust `native/disktop-fs` helper owns arbitrary-path traversal, the detailed index, hashing, user-file mutation, and the sole durable action journal. Manager-owned cleanup runs through fixed-argument adapters and journal operations in the same reviewed action pipeline. Node may still write its own config, reports, cache, and user timer units.
-- Raw filesystem paths are bytes. Use `src/domain/paths.ts`: `bytesBase64` is the only value an operation may resolve, `display` is sanitized text. Byte totals use `bigint` internally and decimal strings in public JSON. See `docs/adr/0005-lossless-values-in-contracts.md`.
-- The layering above is a lint failure, not a convention. Run `npm run lint`; `tests/unit/dependency-rules.test.mjs` proves the rules still bite.
-- A new feature must state its capability/permission behavior, action reversibility, incomplete-result behavior, and JSON schema effect.
+- The crate graph is the layering. Never add a dependency to get around it. What Cargo
+  cannot see, review enforces: `core`, `app`, `providers` and `tui` start no process and
+  change no file.
+- `crates/cli/src/composition.rs` is the only place that builds an adapter. Everything else
+  receives its services as arguments.
+- The engine is the same executable started as `disktop __engine`. It speaks JSON Lines
+  over pipes. See [docs/native-protocol.md](docs/native-protocol.md).
+- Tests under `tests/` are JavaScript and drive the executable. Rust unit tests sit beside
+  the code. Node.js is a development tool, not a runtime requirement.
 
 ## Safety rules
 
-- Every cleanup has preview, explicit confirmation, per-item revalidation, a durable journal, cancellation behavior, and a result separating selected bytes, bytes moved to Trash, and observed free-space change.
-- Trash is the default. A Trash move generally does not free space until Trash is emptied. Permanent deletion is separate and irreversible.
-- Protected roots, mount roots, symlink traversal, nested mounts, and unsafe shared-writable parents are blocked. No `--force` bypass exists for protected paths.
-- No arbitrary `fs.rm`, `rm -rf`, shell-built command, or direct mutation from a provider, TUI, or CLI handler.
-- If the kernel, helper, manager, or privilege needed for a safe action is missing, report the reason and refuse that action.
-- Never run the whole npm process as root for cleanup. Privileged manager commands use reviewed fixed arguments; administrator scans are read-only from a root-owned install.
+These have no exceptions.
 
-## Work handoff and verification
+- Every change follows one path: plan, review, confirm, check again, journal the intent,
+  act, journal the outcome. Do not add a path around it. A new mutation belongs in
+  `crates/engine/src/actions/`.
+- A plan fixes the operation, targets, destination and expiry. Nothing is chosen at apply
+  time. `--permanent` only acknowledges a plan that is already irreversible.
+- Trash is the default. Permanent deletion is separate.
+- Protected roots, mount roots, nested mounts, symlinks and unsafe shared-writable parents
+  are refused. There is no `--force`. The lists live once, in
+  `crates/core/src/domain/protected_paths.rs`; the engine checks them again from its own
+  side.
+- Never call a recursive delete, never build a shell command, and never change files from a
+  provider, a view or a command handler.
+- A digest groups candidates. Only a byte-for-byte compare allows releasing one copy
+  because another exists ([ADR 0006](docs/adr/0006-content-identity-and-archive-dependencies.md)).
+- Publish an output without replacing anything, verify it, and only then touch the source.
+- An item with an intent and no outcome is `uncertain`. Never report it as done.
+- A result keeps selected bytes, bytes moved to Trash, and observed free-space change
+  apart. Never add them up.
+- Manager commands come from fixed templates in `crates/core/src/domain/managers.rs`. A
+  plan file never stores a command. The tool allowlist in `crates/platform/src/tools.rs`
+  matches whole argument lists. A named container volume is never offered
+  ([ADR 0007](docs/adr/0007-manager-adapters-and-scoped-privilege.md)).
+- If a kernel feature, tool or permission is missing, say why and refuse. Never fall back
+  to something less safe.
 
-For each task, identify the owning folder, changed port/schema, feature-matrix row, fixture, and acceptance test. Keep destructive tests in temporary sandboxes and use mount namespaces or VMs for mount behavior. Update documentation with implementation changes. Run the relevant phase gate before calling work complete. Publication requires Phase 8's automated release gates and protected approval, with the dated manual-test deferral above. Phase 8 is complete only after publication and registry-install/provenance verification.
+## Administrator rights
+
+[ADR 0008](docs/adr/0008-native-rust-and-administrator-scans.md) has the reasons.
+
+- Disktop runs as the ordinary user. Two things use `sudo`: an administrator scan, and one
+  reviewed manager command at a time.
+- An administrator scan starts `disktop __engine --reader UID:GID:GROUPS`. Before it reads
+  any input it becomes that user again, keeps only `CAP_DAC_READ_SEARCH`, checks that this
+  worked, and accepts only `hello`, `scan` and `cancel`. Do not add an operation to it.
+- `sudo` never starts the engine and reads the password in one step. Write a password only
+  to a `sudo -S … -v` process.
+- A password goes only through `sudo`'s stdin, held in `core::ports::admin::Secret`. Never
+  put it in an argument, the environment, a log, the journal, an error, or TUI state.
+- Every change from the TUI asks for the password again, even seconds later. It confirms
+  intent; it does not make Disktop root. Files owned by root stay refused.
+- `--sudo` fails when access is refused. The default falls back to an ordinary scan with
+  `scan-not-administrator`. A run without a terminal never escalates on its own.
+- Under EUID 0, Disktop runs only from an install that root owns, and changes no file
+  itself.
+
+## Contracts
+
+- **Paths are bytes.** `bytesBase64` is the only value an operation may use. `display` is
+  sanitised text for people.
+- **Numbers** in JSON for bytes, inodes, counts and nanoseconds are decimal strings.
+- **Unknown is never zero.** A size names its basis. A missing tool is a capability state.
+- **Incomplete is said.** `complete: false` always has a warning. A directory that was not
+  entered carries its reason in `notEntered`.
+- **Scans.** One filesystem unless asked. A hardlinked file counts once; the other names
+  are `shared`. A directory row is its whole subtree. `scan_reaches` in
+  `crates/core/src/domain/paths.rs` is the only answer to "which scan covers this path".
+  Btrfs snapshots are listed and not counted in an administrator scan.
+- **Snapshots** compare only when roots, filesystem, excludes, accounting, mount policy and
+  `administrator` match.
+- **Providers** return findings and never measure, run a command or delete. Commands go
+  through the tool port. Register a detector in one place, `crates/providers/src/lib.rs`.
+- **Rules** in `config.toml` are data. No field can become a command.
+- **TUI.** Views are pure functions of state. Every string from the disk is sanitised
+  before it is drawn. Each task has its own cancel token and a generation check. A running
+  change is never abandoned. No single key changes anything.
+- **Reports** neutralise CSV formulas, escape HTML, carry no script, and never replace a
+  file.
+- **Schemas** in `schemas/` are normative. Change a contract, its schema, examples, tests
+  and documents in the same commit.
+- **Packaging.** `vendor/bin/disktop-linux-{x64,arm64}-{gnu,musl}`, `SHA256SUMS` and the
+  launcher `bin/disktop`. `package.json` `files` is an allowlist.
+  `tests/unit/release-contract.test.mjs` fails when names differ. Checksums are checked at
+  build, in CI and in the package tests, not at startup.
+- **Performance.** `npm run bench` measures the budget in
+  [ADR 0002](docs/adr/0002-native-helper-and-index.md). Investigate a regression; do not
+  restate it as the new budget.
+
+## Working here
+
+- **No comments.** No doc comments, module headers or explanations. Two exceptions: a
+  one-line `// SAFETY:` on `unsafe`, and one line where correct code looks wrong. Names and
+  tests carry the meaning.
+- Write the smallest code that does the job. Add no dependency without a strong reason.
+- Fix a bug with a test that fails without the fix.
+- For a new feature, state what happens without its tool or permission, whether it can be
+  undone, what an incomplete result looks like, and what changes in the JSON.
+- Destructive tests run only in temporary directories. Mount tests use a namespace, a
+  container or a virtual machine. Never run `sudo` or empty the real Trash in a test.
+- Run `npm run check` before you call work complete. [CONTRIBUTING.md](CONTRIBUTING.md)
+  lists every script.
+- macOS is out of scope. `crates/platform` is where another system would go.

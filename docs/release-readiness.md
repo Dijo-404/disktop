@@ -1,5 +1,10 @@
 # 1.0.0 release and validation
 
+This is the record of `1.0.0`. It describes that version only: its Node.js program, its
+separate Rust helper, and the checks that were run on them. **`2.0.0` is a new native
+program. It is not released, and nothing here is evidence for it.** Its open gates are in
+[PLAN.md](../PLAN.md#quality-ci-and-publication-gate).
+
 `disktop@1.0.0` is publicly available on npm, with `latest` pointing to `1.0.0`.
 The registry records publication at **2026-10-07 18:05:58.620 UTC**. The same
 artifact, renamed `@dijo-404/disktop`, has been mirrored on GitHub Packages since
