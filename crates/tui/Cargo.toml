@@ -1,0 +1,19 @@
+[package]
+name = "disktop-tui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+disktop-core.workspace = true
+disktop-app.workspace = true
+crossterm.workspace = true
+libc.workspace = true
+ratatui.workspace = true
+signal-hook.workspace = true
+unicode-segmentation.workspace = true
+unicode-width.workspace = true

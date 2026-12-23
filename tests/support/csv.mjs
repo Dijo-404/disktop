@@ -1,11 +1,5 @@
 import assert from "node:assert/strict";
 
-/**
- * A strict RFC 4180 reader: every record ends in CRLF, a quote may only open
- * a field or be doubled inside one, and a line break outside quotes is an
- * error. A renderer that gets quoting wrong fails here rather than loading
- * as a shifted table.
- */
 export function parseCsv(text) {
   const records = [];
   let record = [];

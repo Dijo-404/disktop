@@ -1,10 +1,3 @@
-/**
- * Builds throwaway trees that reproduce the filesystem shapes Disktop must
- * survive: sparse files, hardlinks, symlink loops, unreadable directories, and
- * names that are not valid UTF-8. Every fixture lives under a `mkdtemp`
- * directory in the system temporary directory, and `cleanup` refuses to remove
- * anything else, so no test can point this at real data.
- */
 import { chmod, link, mkdir, mkdtemp, open, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -14,11 +7,6 @@ const SPARSE_BYTES = 1024 * 1024;
 
 const removed = new WeakSet();
 
-/**
- * A sandbox is a direct child of the system temporary directory whose name
- * starts with the fixture prefix. The path is resolved first, so a root
- * carrying `..` cannot borrow a valid prefix to reach real data.
- */
 function assertSandbox(root) {
   const resolved = resolve(root);
   if (dirname(resolved) !== resolve(tmpdir()) || !basenameOf(resolved).startsWith(PREFIX)) {
@@ -55,7 +43,6 @@ async function sandbox() {
   return mkdtemp(join(tmpdir(), PREFIX));
 }
 
-/** A path whose final component is raw bytes, so invalid UTF-8 survives. */
 function bytePath(root, nameBytes) {
   return Buffer.concat([Buffer.from(`${root}/`), Buffer.from(nameBytes)]);
 }
@@ -70,7 +57,6 @@ export async function createStandardFixture() {
   }
 }
 
-/** Make the tree removable again before deleting it: 0o000 defeats rm -rf. */
 export async function restoreAndRemove(root) {
   await chmod(join(assertSandbox(root), "unreadable-directory"), 0o700).catch(() => undefined);
   await rm(assertSandbox(root), { recursive: true, force: true });
@@ -150,29 +136,17 @@ async function buildStandardFixture(root) {
   return fixture;
 }
 
-/**
- * Names chosen to break an export: a spreadsheet formula, a script tag,
- * quotes and commas, line breaks, terminal escapes, a direction override,
- * bytes that are not UTF-8, an emoji, and the longest name Linux allows.
- * Each is a file of a different size at the top of the tree, beside a
- * directory with a hostile name of its own holding one more, so a report
- * lists them as files, as a subtree, and in a ranking.
- */
 export const HOSTILE_NAMES = [
   ["formula", Buffer.from("=cmd|' /C calc'!A0")],
   ["formula-at", Buffer.from("@SUM(1+1)")],
   ["formula-plus", Buffer.from("+1+1")],
   ["formula-minus", Buffer.from("-2+3")],
-  // A name cannot hold a slash, so this one spans a directory and a file and
-  // the path a report shows reads `<script>alert(1)</script>`.
   ["script", Buffer.from("<script>alert(1)</script>")],
   ["quoted", Buffer.from('"quoted", with a comma')],
   ["ampersand", Buffer.from("a&b<c>d'e&amp;")],
   ["newline", Buffer.from("first\nsecond\r\nthird")],
   ["escape", Buffer.from("\u001b[31mred\u001b[0m")],
   ["tab", Buffer.from("\t=1+1")],
-  // U+202E, RIGHT-TO-LEFT OVERRIDE, written as its UTF-8 bytes so this file
-  // holds no invisible character of its own.
   ["bidi", Buffer.concat([Buffer.from("invoice"), Buffer.from([0xe2, 0x80, 0xae]), Buffer.from("txt.exe")])],
   ["invalid-utf8", Buffer.from([0x62, 0x61, 0x64, 0x2d, 0xff, 0xfe, 0x2e, 0x62, 0x69, 0x6e])],
   ["emoji", Buffer.from("report \u{1F4C4}.txt")],
@@ -189,7 +163,6 @@ export async function createHostileNameFixture() {
     for (const [index, [name, nameBytes]] of HOSTILE_NAMES.entries()) {
       const path = bytePath(root, nameBytes);
       await mkdir(path.subarray(0, path.lastIndexOf(0x2f)), { recursive: true });
-      // Different sizes, so a ranking by size has an order to get right.
       await writeFile(path, "x".repeat(4096 * (index + 1)));
       manifest.push({ name, path, bytes: Buffer.from(path) });
     }
@@ -207,13 +180,6 @@ export async function createHostileNameFixture() {
   }
 }
 
-/**
- * A wide, shallow tree for the memory and scan-time budget.
- *
- * `bytesPerFile` gives the files real content, which is what makes an
- * allocated-bytes comparison against `du -x` mean anything: empty files
- * occupy no blocks, so a tree of them totals zero on every filesystem.
- */
 export async function createLargeFixture({ entries, fanOut = 256, bytesPerFile = 0 }) {
   if (!Number.isSafeInteger(entries) || entries < 1) {
     throw new RangeError("entries must be a positive integer");
@@ -246,16 +212,6 @@ export async function createLargeFixture({ entries, fanOut = 256, bytesPerFile =
   }
 }
 
-/**
- * A home directory holding the development environments and build output the
- * Phase 3 detectors look for.
- *
- * Every tree here is the smallest thing that makes a detector's evidence real:
- * a conda prefix is a `conda-meta` directory, a virtualenv is a `pyvenv.cfg`,
- * a rustup install is a `settings.toml` naming its default toolchain. A
- * detector that matched on the directory name alone would report every
- * directory called `envs` on the machine.
- */
 export async function createDeveloperFixture() {
   const root = await sandbox();
   const home = join(root, "home");
@@ -269,8 +225,6 @@ export async function createDeveloperFixture() {
   for (const name of ["base", "research"]) {
     await mkdir(join(conda, "envs", name, "conda-meta"), { recursive: true });
   }
-  // A directory under envs that is not an environment, to prove the detector
-  // reads conda-meta rather than listing names.
   await mkdir(join(conda, "envs", "notes"), { recursive: true });
 
   const venv = join(home, ".virtualenvs", "api");
@@ -308,8 +262,6 @@ export async function createDeveloperFixture() {
   await writeFile(join(project, "Cargo.toml"), '[package]\nname = "api"\n');
   await mkdir(join(project, "__pycache__"), { recursive: true });
 
-  // A `target` with no Cargo.toml beside it: a directory with that name is not
-  // proof of a Rust build.
   const ambiguous = join(home, "projects", "docs", "target");
   await mkdir(ambiguous, { recursive: true });
 
@@ -339,17 +291,11 @@ export async function createDeveloperFixture() {
   return fixture;
 }
 
-/** One file of known size, creating the directories above it. */
 async function sizedFile(path, bytes) {
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, "c".repeat(bytes));
 }
 
-/**
- * A home directory holding the cache and model roots the Phase 3 detectors
- * look for. Each root holds one file, so a detector that reports it has
- * reported something real.
- */
 export async function createCacheFixture() {
   const root = await sandbox();
   const home = join(root, "home");
@@ -373,7 +319,6 @@ export async function createCacheFixture() {
     await sizedFile(join(path, "stored.bin"), 1024);
   }
 
-  // A Chrome profile beside its cache, and two Electron applications.
   const chromeProfile = join(home, ".config", "google-chrome", "Default");
   await sizedFile(join(chromeProfile, "History"), 2048);
   await sizedFile(join(chromeProfile, "Cache", "data_0"), 4096);
@@ -392,7 +337,6 @@ export async function createCacheFixture() {
   const quiet = join(home, ".config", "quiet-app");
   await sizedFile(join(quiet, "settings.json"), 64);
 
-  // An application directory whose name is not valid UTF-8.
   const oddApp = bytePath(join(home, ".config"), Buffer.from([0x61, 0x70, 0x70, 0xff]));
   await mkdir(oddApp, { recursive: true });
   await mkdir(Buffer.concat([oddApp, Buffer.from("/Cache")]), { recursive: true });
@@ -409,13 +353,6 @@ export async function createCacheFixture() {
   return fixture;
 }
 
-/**
- * A home directory holding game libraries, Wine prefixes, disk images, and the
- * readings the storage detectors parse.
- *
- * One Steam manifest is deliberately malformed: a detector that trusted every
- * manifest would report a zero-byte game, which reads as a game that can go.
- */
 export async function createStorageFixture() {
   const root = await sandbox();
   const home = join(root, "home");
@@ -483,14 +420,6 @@ export async function createStorageFixture() {
   return fixture;
 }
 
-/**
- * A tree inside a throwaway home, for the tests that actually change files.
- *
- * It lives under the home rather than beside it because generic cleanup is
- * limited to the user's own roots: a target outside the home is refused by the
- * protected-path policy, which is the behaviour, not an obstacle to work
- * around. The caller owns the home and its removal.
- */
 export async function createActionTree(home) {
   const resolved = resolve(home);
   if (dirname(resolved) !== resolve(tmpdir())) {
@@ -507,27 +436,19 @@ export async function createActionTree(home) {
   const single = join(resolved, "projects", "notes.log");
   await sizedFile(single, 8192);
 
-  // A name that is not valid UTF-8 has to survive a trip through Trash and back.
   const oddName = Buffer.from([0x6f, 0x64, 0x64, 0xff, 0xfe, 0x2e, 0x62, 0x69, 0x6e]);
   const odd = Buffer.concat([Buffer.from(`${join(resolved, "projects")}/`), oddName]);
   await writeFile(odd, "x".repeat(1024));
 
-  // A link whose target lives outside the tree: erasing the holder must remove
-  // the link and leave what it points at alone.
   const linked = join(resolved, "keep-me.bin");
   await sizedFile(linked, 256);
   const holder = join(resolved, "projects", "holder");
   await mkdir(holder, { recursive: true });
   await symlink(linked, join(holder, "alias"));
 
-  // An empty directory and a link to nothing, for `find`.
   await mkdir(join(resolved, "projects", "empty"), { recursive: true });
   await symlink(join(resolved, "projects", "nowhere"), join(resolved, "projects", "dangling"));
 
-  // For `find duplicates`. Two real copies of one content, a third file of the
-  // same size holding different bytes, and a second name for one of the copies.
-  // A correct answer groups the two copies, excludes the decoy, and treats the
-  // hardlink as the file it already counted rather than as a third copy.
   const pictures = join(resolved, "pictures");
   const copies = join(resolved, "pictures", "copies");
   await mkdir(copies, { recursive: true });

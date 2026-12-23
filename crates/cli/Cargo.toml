@@ -1,0 +1,21 @@
+[package]
+name = "disktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+disktop-core.workspace = true
+disktop-app.workspace = true
+disktop-engine.workspace = true
+disktop-platform.workspace = true
+disktop-providers.workspace = true
+disktop-storage.workspace = true
+disktop-tui.workspace = true
+libc.workspace = true
+serde_json.workspace = true
+signal-hook.workspace = true

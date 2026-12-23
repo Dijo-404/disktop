@@ -33,7 +33,8 @@
         "crossFilesystems": false,
         "filesystems": [
           "fs-259-2"
-        ]
+        ],
+        "administrator": true
       },
       "totals": {
         "allocatedBytes": "91268055040",
@@ -75,7 +76,8 @@
         "crossFilesystems": false,
         "filesystems": [
           "fs-259-2"
-        ]
+        ],
+        "administrator": true
       },
       "totals": {
         "allocatedBytes": "94596055040",

@@ -4,17 +4,16 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { userInfo } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { test } from "node:test";
+import { configure } from "../support/binary.mjs";
+import { PROGRAM, quote, Screen } from "../support/terminal.mjs";
 
-const ENTRY = resolve("dist/bin/disktop.js");
 const ESCAPES = /\u001b\[[0-9;?<>]*[A-Za-z]|\u001b[()][0-9A-Za-z]/g;
 const visible = (output) => output.replace(ESCAPES, "");
-const quote = (value) => `'${value.replaceAll("'", "'\\''")}'`;
 const configValue = (value) => `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
 
-/** Keep subprocess output bounded, and register completion before it can exit. */
 function launch(program, args, options = {}) {
   const child = spawn(program, args, options);
   const result = { child, stdout: "", stderr: "", ended: false, error: undefined };
@@ -87,8 +86,6 @@ function checkTerminal(result, expectedStatus) {
   assert.match(result.stdout, /\u001b\[\?1049h/, "the remote CLI entered the alternate screen");
   assert.match(result.stdout, /\u001b\[\?1049l/, "the remote CLI restored the main screen");
   assert.match(result.stdout, /\u001b\[\?(25h|0c)/, "the remote CLI restored the cursor");
-  assert.match(visible(result.stdout), /Disktop/);
-  assert.match(visible(result.stdout), /MOUNT/);
   assert.match(result.stdout, new RegExp(`__DISKTOP_SSH_STATUS=${expectedStatus}__`));
   assert.match(result.stdout, /__DISKTOP_SSH_STTY_RESTORED__/, "all remote terminal attributes were restored");
   assert.doesNotMatch(visible(result.stdout), /[\u2500-\u259f◆◇●◉⠋⠙⠹⠸]/u, "a C locale uses ASCII layout and chart glyphs");
@@ -98,16 +95,17 @@ function checkTerminal(result, expectedStatus) {
       assert.ok(!((code >= 30 && code <= 49) || (code >= 90 && code <= 107)), `NO_COLOR emitted colour code ${code}`);
     }
   }
-  const drawing = result.stdout.split("\u001b[?1049h")[1].split("\u001b[?1049l")[0];
-  let rows = 0;
-  for (const [, row, column, text] of drawing.matchAll(/\u001b\[(\d+);(\d+)H([^]*?)(?=\u001b\[\d+;\d+H|$)/g)) {
-    assert.ok(Number(row) >= 1 && Number(row) <= 24, `draw outside remote PTY row ${row}`);
-    assert.ok(Number(column) >= 1 && Number(column) <= 80, `draw outside remote PTY column ${column}`);
-    assert.ok([...visible(text)].length <= 81 - Number(column), `remote row ${row} overflowed: ${JSON.stringify(visible(text))}`);
-    rows += 1;
-  }
-  assert.ok(rows >= 24, "the remote TUI drew a complete 24-row frame");
+  const screen = new Screen();
+  screen.write(result.stdout.split("\u001b[?1049h")[1].split("\u001b[?1049l")[0]);
+  assert.deepEqual(screen.overflow, [], "nothing was drawn outside the remote terminal");
+  assert.match(screen.text(), /Disktop[^]*Disks/);
 }
+
+const drawn = (output) => {
+  const screen = new Screen();
+  screen.write(output.split("\u001b[?1049h")[1] ?? "");
+  return screen.text();
+};
 
 test("the real TUI restores an 80 by 24 SSH terminal on quit and SIGINT", {
   skip: process.env.DISKTOP_TEST_SSH !== "1" && "set DISKTOP_TEST_SSH=1 to run the isolated loopback SSH gate",
@@ -116,8 +114,6 @@ test("the real TUI restores an 80 by 24 SSH terminal on quit and SIGINT", {
   assert.notEqual(process.getuid?.(), 0, "the loopback SSH gate must run as an unprivileged user");
   const user = userInfo();
   assert.match(user.username, /^[A-Za-z0-9_-]+$/, "the test requires a literal SSH account name");
-  // OpenSSH's StrictModes rejects /tmp as an authorized-key ancestor, even
-  // with sticky permissions. Keep a private temporary directory under home.
   const directory = await mkdtemp(join(user.homedir, ".disktop-ssh-test-"));
   let daemon;
   const clients = [];
@@ -154,8 +150,6 @@ test("the real TUI restores an 80 by 24 SSH terminal on quit and SIGINT", {
       clients.push(process_);
       return process_;
     };
-    // A successful public-key command proves readiness, account access, and
-    // rootless operation; an enabled gate never skips an unavailable server.
     await until(daemon, () => existsSync(pidFile), "the private SSH server did not listen", 5_000);
     const probe = ssh("printf DISKTOP_SSH_READY");
     await until(probe, () => probe.ended, `loopback SSH did not answer: ${daemon.stderr}`, 5_000);
@@ -166,12 +160,13 @@ test("the real TUI restores an 80 by 24 SSH terminal on quit and SIGINT", {
       await context.test(mode, async () => {
         const home = join(directory, mode);
         await mkdir(home, { mode: 0o700 });
+        configure(home, '[scan]\nadministrator = "never"\n');
         const environment = [
           `HOME=${home}`, `XDG_CONFIG_HOME=${join(home, "config")}`, `XDG_DATA_HOME=${join(home, "data")}`,
           `XDG_STATE_HOME=${join(home, "state")}`, `XDG_CACHE_HOME=${join(home, "cache")}`,
           "LANG=C", "LC_ALL=C", "TERM=xterm-256color", "NO_COLOR=1",
         ].map(quote).join(" ");
-        const run = `printf '__DISKTOP_SSH_PID=%s__\\n' "$$"; exec env ${environment} ${quote(process.execPath)} ${quote(ENTRY)}`;
+        const run = `printf '__DISKTOP_SSH_PID=%s__\\n' "$$"; exec env ${environment} ${PROGRAM}`;
         const command = [
           "stty rows 24 cols 80", "before=$(stty -g)", "printf '__DISKTOP_SSH_SIZE=%s__\\n' \"$(stty size)\"",
           `sh -c ${quote(run)}`, "disktop_ssh_exit=$?", "after=$(stty -g)",
@@ -180,7 +175,7 @@ test("the real TUI restores an 80 by 24 SSH terminal on quit and SIGINT", {
           'exit "$disktop_ssh_exit"',
         ].join("; ");
         const session = ssh(command, true);
-        await until(session, () => /MOUNT/.test(visible(session.stdout)), "the SSH dashboard did not draw");
+        await until(session, () => /Disktop[^]*Disks/.test(drawn(session.stdout)), "the SSH dashboard did not draw");
         if (mode === "quit") {
           session.child.stdin.write("q");
         } else {

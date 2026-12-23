@@ -1,4 +1,3 @@
-/** Bootstrap data only: Disktop itself is never started by the root account. */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { lstat, readdir, readFile, realpath, writeFile } from "node:fs/promises";
@@ -9,9 +8,6 @@ const roots = { apt: ["/var/cache/apt/archives"], dnf: ["/var/cache/dnf", "/var/
 assert.ok(Object.hasOwn(roots, manager));
 assert.ok(roots[manager].some((root) => fixture.startsWith(`${root}/`)));
 const hash = async (path) => createHash("sha256").update(await readFile(path)).digest("hex");
-// Root can enter apt's private partial directory. Certify that the ordinary
-// account's inaccessible directory contains no package before any application
-// action is allowed to run.
 const cached = [];
 let inspected = 0;
 async function inspectCache(directory) {

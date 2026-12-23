@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "id": "plan-journal",
+  "operation": "manager",
+  "createdAt": "2026-10-01T09:00:00.000Z",
+  "expiresAt": "2026-10-01T10:00:00.000Z",
+  "providerId": "managers",
+  "scopeSummary": "Journal",
+  "reversibility": "irreversible",
+  "permission": "manager-privilege",
+  "manager": {
+    "action": "journald.vacuum",
+    "parameters": {
+      "keepBytes": "536870912"
+    },
+    "items": [],
+    "count": {
+      "kind": "unknown"
+    },
+    "preview": "none"
+  },
+  "warnings": [
+    "This cannot be undone. The bytes are released rather than moved, and no journal entry can bring them back."
+  ]
+}

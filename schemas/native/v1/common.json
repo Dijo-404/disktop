@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Dijo-404/disktop/schemas/native/v1/common.json",
-  "title": "disktop-fs protocol v1 shared definitions",
+  "title": "disktop __engine protocol v1 shared definitions",
   "$defs": {
     "protocolVersion": {
       "const": 1
@@ -158,7 +158,7 @@
           "$ref": "#/$defs/planId"
         },
         "journalDirectory": {
-          "description": "Where Disktop keeps its durable action journal. Node owns the location for the same reason it owns the index directory: the XDG rules live in one place.",
+          "description": "Where Disktop keeps its durable action journal. The client owns the location for the same reason it owns the index directory: the XDG rules live in one place.",
           "$ref": "#/$defs/pathBytes"
         },
         "targets": {
@@ -225,6 +225,7 @@
         "unsupported-filesystem",
         "symlink-not-followed",
         "depth-limit-reached",
+        "snapshot-not-counted",
         "cancelled",
         "warnings-truncated"
       ]
@@ -309,6 +310,10 @@
         "childEntries": {
           "description": "Names directly inside a directory the scan entered, excluding `.` and `..`. Absent for anything else, including a directory that could not be opened: nobody looking is not the same answer as nothing being there.",
           "$ref": "#/$defs/decimalInteger"
+        },
+        "notEntered": {
+          "description": "Why a directory was listed but not read, so its contents are unknown: `permission` when access was denied, `other-filesystem` for a mount the scan stays out of, `snapshot` for a Btrfs snapshot an administrator scan does not count, `depth` below the depth limit, `excluded` for a configured exclude, `changed` when it changed during the scan, `error` for a read failure. Absent for a directory that was read and for anything else.",
+          "enum": ["permission", "other-filesystem", "snapshot", "depth", "excluded", "changed", "error"]
         },
         "broken": {
           "description": "True only for a symlink whose target does not resolve. Removing one frees the link, not what it pointed at.",
@@ -475,6 +480,10 @@
           "items": {
             "$ref": "#/$defs/decimalInteger"
           }
+        },
+        "administrator": {
+          "description": "Whether the engine held the capability to read every directory. Absent means false.",
+          "type": "boolean"
         }
       },
       "if": {
@@ -583,7 +592,7 @@
       }
     },
     "errorCode": {
-      "description": "Why a request or an item was refused. The last seven are item reasons from the actions that copy, archive, or link: `no-space` for a destination without room (the copy is refused or unwound and the source untouched), `destination-exists` for a name already taken where an output would be published, `content-changed` for bytes that did not match what was compared or verified, `different-filesystem` for a link or rename that would cross one, `already-linked` for a duplicate that already is the kept file, `metadata-incompatible` for a duplicate whose owner or mode differs from the kept file's, and `source-not-disposed` for a source left in place after its output was published.",
+      "description": "Why a request or an item was refused. The last seven are item reasons from the actions that copy, archive, or link: `no-space` for a destination without room (the copy is refused or unwound and the source untouched), `destination-exists` for a name already taken where an output would be published, `content-changed` for bytes that did not match what was compared or verified, `different-filesystem` for a link or rename that would cross one, `already-linked` for a duplicate that already is the kept file, `metadata-incompatible` for a duplicate whose owner or mode differs from the kept file's or a permanent move whose destination cannot hold the source's attributes, and `source-not-disposed` for a source left in place after its output was published.",
       "type": "string",
       "enum": [
         "invalid-request",
@@ -698,7 +707,7 @@
       }
     },
     "journalRecord": {
-      "description": "One action the helper performed. Times are unix milliseconds as decimal strings, like every other number here; the helper has no calendar and Node formats the public timestamp.",
+      "description": "One action the helper performed. Times are unix milliseconds as decimal strings, like every other number here; the helper has no calendar and the client formats the public timestamp.",
       "type": "object",
       "additionalProperties": false,
       "required": [

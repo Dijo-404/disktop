@@ -6,6 +6,10 @@
   "exitCode": 130,
   "warnings": [
     {
+      "code": "scan-not-administrator",
+      "message": "Administrator access was not given, so directories this account cannot read are left out."
+    },
+    {
       "code": "cancelled",
       "message": "The scan stopped at a directory boundary when cancellation was requested."
     },
@@ -51,6 +55,7 @@
         }
       ]
     },
-    "prunedSnapshots": "1"
+    "prunedSnapshots": "1",
+    "administrator": false
   }
 }

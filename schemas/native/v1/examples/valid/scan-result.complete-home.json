@@ -19,6 +19,7 @@
     "warnings": [],
     "filesystems": [
       "2049"
-    ]
+    ],
+    "administrator": true
   }
 }

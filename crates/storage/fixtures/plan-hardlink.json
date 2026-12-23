@@ -1,0 +1,43 @@
+{
+  "version": 2,
+  "id": "plan-hardlink",
+  "operation": "dedup-hardlink",
+  "createdAt": "2026-10-01T09:00:00.000Z",
+  "expiresAt": "2026-10-02T09:00:00.000Z",
+  "providerId": "duplicates",
+  "scopeSummary": "2 copies",
+  "reversibility": "irreversible",
+  "permission": "user",
+  "exactItemCount": "2",
+  "selectedBytes": "83886080",
+  "entries": [
+    {
+      "path": "L2hvbWUvZXhhbXBsZS9h",
+      "expected": {
+        "device": "66306",
+        "inode": "18446744073709551615",
+        "mountId": "29",
+        "kind": "file",
+        "apparentBytes": "4096",
+        "modifiedNanoseconds": "1758000000123456789"
+      },
+      "reviewedBytes": "41943040"
+    },
+    {
+      "path": "L2hvbWUvZXhhbXBsZS9i",
+      "expected": {
+        "device": "66306",
+        "inode": "18446744073709551615",
+        "mountId": "29",
+        "kind": "file",
+        "apparentBytes": "4096",
+        "modifiedNanoseconds": "1758000000123456789"
+      },
+      "reviewedBytes": "41943040"
+    }
+  ],
+  "keepPath": "L2hvbWUvZXhhbXBsZS9h",
+  "warnings": [
+    "This cannot be undone. The bytes are released rather than moved, and no journal entry can bring them back."
+  ]
+}

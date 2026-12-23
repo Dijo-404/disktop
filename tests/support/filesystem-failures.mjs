@@ -1,4 +1,3 @@
-/** Runs only inside the parent's private mount namespace and temporary home. */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -6,6 +5,7 @@ import { existsSync } from "node:fs";
 import { mkdir, open, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { BINARY, isolated } from "./binary.mjs";
 
 const work = process.argv[2];
 assert.ok(work?.startsWith("/"));
@@ -32,10 +32,9 @@ function mount(path, size) {
   mounts.push(path);
 }
 function cli(home, args, stateHome = join(home, "state")) {
-  const result = spawnSync(process.execPath, [join(root, "dist/bin/disktop.js"), ...args, "--json"], {
+  const result = spawnSync(BINARY, [...args, "--json"], {
     encoding: "utf8", timeout: 20_000, maxBuffer: 2 * 1024 * 1024,
-    env: { ...process.env, HOME: home, XDG_CONFIG_HOME: join(home, "config"), XDG_DATA_HOME: join(home, "data"),
-      XDG_STATE_HOME: stateHome, XDG_CACHE_HOME: join(home, "cache"), NO_COLOR: "1" },
+    env: isolated(home, { XDG_STATE_HOME: stateHome }),
   });
   assert.equal(result.error, undefined, result.error?.message);
   assert.notEqual(result.stdout.trim(), "", result.stderr);
@@ -76,7 +75,6 @@ try {
   assert.equal(refused.data.data.result.completed, "0");
   assert.deepEqual(await readFile(readOnlySource), contents);
 
-  // A full durable journal filesystem must prevent the first destructive syscall.
   mount(journalMount, "2m");
   const journalPlan = cli(home, ["clean", "plan", "--path", source, "--operation", "permanent"], journalMount);
   assert.equal(journalPlan.status, 0, JSON.stringify(journalPlan.data));
@@ -100,12 +98,10 @@ try {
   assert.match(JSON.stringify(noJournal.data), /journal|space|full|disk/i);
   assert.deepEqual(await readFile(source), contents, "nothing is removed when a journal intent cannot be written");
 
-  // The existing consumer-facing move tests now run on two actual devices,
-  // including refusal to overwrite an existing published destination.
   const unfilled = spawnSync("mount", ["-o", "remount,size=64m", destinationMount], { encoding: "utf8" });
   assert.equal(unfilled.status, 0, unfilled.stderr);
   const moves = spawnSync(process.execPath, ["--test", "--test-name-pattern=a move across filesystems|a move refuses to publish",
-    "tests/integration/actions.test.mjs"], { cwd: root, encoding: "utf8", timeout: 30_000,
+    "tests/integration/actions-publish.test.mjs"], { cwd: root, encoding: "utf8", timeout: 30_000,
     env: { ...process.env, DISKTOP_TEST_DESTINATION_FS: destination } });
   assert.equal(moves.error, undefined);
   assert.equal(moves.status, 0, moves.stdout + moves.stderr);
