@@ -1,4 +1,3 @@
-/** The GitHub Packages mirror is the published npm artifact with one line renamed, and nothing else. */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";

@@ -1,13 +1,4 @@
 #!/usr/bin/env node
-/**
- * Build a fixture tree outside the test runner for manual inspection or a
- * benchmark run. The tree is always a temporary sandbox; delete it yourself
- * with the command this prints -- the standard tree contains a 0o000 directory
- * that plain `rm -rf` cannot remove.
- *
- *   node scripts/generate-fixtures.mjs standard
- *   node scripts/generate-fixtures.mjs large 1000000
- */
 import { createLargeFixture, createStandardFixture } from "../tests/fixtures/generate.mjs";
 
 const [kind = "standard", count = "1000000"] = process.argv.slice(2);

@@ -1,17 +1,3 @@
-/**
- * Ask a helper `hello`, the request the client sends at startup.
- *
- * As a module, `helperHello(command, args)` runs one process and returns its
- * answer. As a script it checks a release binary wherever it has to run, for
- * example inside a container:
- *
- *   node scripts/helper-hello.mjs --expect-version 1.0.0 --expect-release -- \
- *     docker run --rm -i -v "$PWD/vendor/bin:/helpers:ro" alpine:3.24 /helpers/disktop-fs-linux-x64-musl
- *
- * Every command is a fixed argument vector with no shell. Closing stdin after
- * the answer is how the client ends a helper, so a helper that does not then
- * exit cleanly is a failure too.
- */
 import { spawn } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -19,7 +5,7 @@ import { fileURLToPath } from "node:url";
 const REQUEST_ID = "release-hello";
 const OUTPUT_LIMIT_BYTES = 256 * 1024;
 
-export function helperHello(command, args = [], { timeoutMilliseconds = 60_000 } = {}) {
+export function engineHello(command, args = [], { timeoutMilliseconds = 60_000 } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, { stdio: ["pipe", "pipe", "pipe"], shell: false });
     let buffered = "";
@@ -40,8 +26,6 @@ export function helperHello(command, args = [], { timeoutMilliseconds = 60_000 }
       failure ??= error;
       reject(error);
     });
-    // A process that exits or closes input before reading the request can emit
-    // EPIPE on this stream independently of its process exit event.
     child.stdin.on("error", fail);
     child.stdout.setEncoding("utf8").on("data", (chunk) => {
       if (failure !== undefined) return;
@@ -116,10 +100,10 @@ if (invokedDirectly()) {
   const expectRelease = options.includes("--expect-release");
 
   if (command === undefined) {
-    console.error("usage: node scripts/helper-hello.mjs [--expect-version X] [--expect-release] -- <command> [args...]");
+    console.error("usage: node scripts/engine-hello.mjs [--expect-version X] [--expect-release] -- <command> [args...]");
     process.exit(2);
   }
-  const hello = await helperHello(command, args);
+  const hello = await engineHello(command, args);
   const problems = [];
   if (hello.platform !== "linux") problems.push(`platform ${hello.platform}`);
   if (expectedVersion !== undefined && hello.helperVersion !== expectedVersion) problems.push(`helperVersion ${hello.helperVersion}, expected ${expectedVersion}`);

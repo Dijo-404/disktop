@@ -8,7 +8,7 @@ import { checkNoticeInputs, runtimePackages } from "../../scripts/native-notices
 test("native notices are current and cover the embedded libraries and all runtime assets", async () => {
   await checkNoticeInputs();
   const notices = await readFile("THIRD_PARTY_NOTICES", "utf8");
-  for (const required of ["Rust crate sha2 ", "Rust crate zstd ", "Rust crate libc ", "Embedded SQLite", "disclaims copyright", "Embedded Zstandard", "BSD 2-Clause", "LICENSE-UNICODE"]) {
+  for (const required of ["Rust crate sha2 ", "Rust crate zstd ", "Rust crate libc ", "Rust crate ratatui ", "Rust crate crossterm ", "Embedded SQLite", "disclaims copyright", "Embedded Zstandard", "BSD 2-Clause", "LICENSE-UNICODE"]) {
     assert.ok(notices.includes(required), `missing full attribution: ${required}`);
   }
   const runtime = JSON.parse(await readFile("scripts/licenses/runtime.json", "utf8"));
@@ -29,10 +29,14 @@ test("a dependency update, altered runtime licence, or truncated notice body fai
       await writeFile(join(sandbox, path), await readFile(path));
     }
     await checkNoticeInputs(sandbox);
-    const lock = "native/disktop-fs/Cargo.lock";
+    const lock = "Cargo.lock";
     await writeFile(join(sandbox, lock), `${await readFile(lock, "utf8")}\n`);
     await assert.rejects(checkNoticeInputs(sandbox), /stale/);
     await writeFile(join(sandbox, lock), await readFile(lock));
+    const member = "crates/cli/Cargo.toml";
+    await writeFile(join(sandbox, member), "[package]\n");
+    await assert.rejects(checkNoticeInputs(sandbox), /stale/);
+    await writeFile(join(sandbox, member), await readFile(member));
     await writeFile(join(sandbox, "THIRD_PARTY_NOTICES"), notices.slice(0, -64));
     await assert.rejects(checkNoticeInputs(sandbox), /incomplete or changed/);
     await writeFile(join(sandbox, "THIRD_PARTY_NOTICES"), notices);
@@ -44,14 +48,16 @@ test("a dependency update, altered runtime licence, or truncated notice body fai
   }
 });
 
-test("normal transitive and generated-code dependencies are covered, while build and dev tools are excluded", () => {
+test("every workspace member's normal transitive and generated-code dependencies are covered, while build and dev tools are excluded", () => {
   const dependency = (pkg, kind) => ({ pkg, dep_kinds: [{ kind }] });
   const metadata = {
-    packages: ["helper", "runtime", "proc-macro", "unicode", "build-tool", "test-only"].map((id) => ({ id, name: id })),
+    packages: ["cli", "tui", "runtime", "proc-macro", "unicode", "build-tool", "test-only"].map((id) => ({ id, name: id })),
+    workspace_members: ["cli", "tui"],
     resolve: {
-      root: "helper",
+      root: null,
       nodes: [
-        { id: "helper", deps: [dependency("runtime", null), dependency("proc-macro", null), dependency("build-tool", "build"), dependency("test-only", "dev")] },
+        { id: "cli", deps: [dependency("tui", null), dependency("runtime", null), dependency("build-tool", "build"), dependency("test-only", "dev")] },
+        { id: "tui", deps: [dependency("proc-macro", null)] },
         { id: "runtime", deps: [dependency("unicode", null)] },
         { id: "proc-macro", deps: [dependency("unicode", null)] },
         { id: "unicode", deps: [] },

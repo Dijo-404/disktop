@@ -1,15 +1,3 @@
-/**
- * The four helper binaries a release packages, and how each is built.
- *
- * `name` is the suffix `src/native/locator.ts` selects at run time, so the file
- * in `vendor/bin/` is `disktop-fs-<name>`. `tests/unit/release-contract.test.mjs`
- * fails if this list, the locator, or either workflow names a different set.
- *
- * The glibc builds link against glibc 2.28 symbols at most. That is the floor
- * Node 24's own Linux binaries require, so no machine that can run Disktop's
- * JavaScript is refused by its helper. The musl builds are static and run on
- * any Linux kernel of their architecture.
- */
 export const GLIBC_FLOOR = "2.28";
 
 export const CHECKSUM_FILE = "SHA256SUMS";
@@ -22,18 +10,13 @@ export const RELEASE_TARGETS = Object.freeze([
 ]);
 
 export function binaryName(target) {
-  return `disktop-fs-${target.name}`;
+  return `disktop-${target.name}`;
 }
 
-/** What `cargo zigbuild` is asked for: a gnu target carries the glibc floor as a suffix. */
 export function zigTarget(target) {
   return target.libc === "gnu" ? `${target.rustTarget}.${GLIBC_FLOOR}` : target.rustTarget;
 }
 
-/**
- * The target this machine runs, chosen the same way the locator chooses one.
- * `glibcVersionRuntime` is present only when Node itself runs on glibc.
- */
 export function hostTarget() {
   const header = process.report?.getReport()?.header;
   const libc = typeof header?.glibcVersionRuntime === "string" ? "gnu" : "musl";

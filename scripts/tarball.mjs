@@ -1,8 +1,6 @@
-/** A minimal reader for the gzip ustar files `npm pack` writes. */
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 
-/** Every entry of the tarball at `path`: regular files, with PAX headers for long names. */
 export function readTarball(path) {
   const bytes = gunzipSync(readFileSync(path));
   const entries = [];

@@ -1,14 +1,3 @@
-/**
- * The GitHub Packages mirror of the published npm release. Never builds.
- *
- * GitHub's npm registry accepts only packages scoped to their owner, so
- * `disktop@1.0.0` is mirrored there as `@dijo-404/disktop@1.0.0`: the exact
- * tarball npm serves, with the `name` line of its package.json changed and
- * nothing else. `pack` makes that tarball from the published one and proves
- * every other entry is byte-for-byte unchanged; `installed` checks that a clean
- * install resolved the mirror from GitHub Packages with that tarball's digest.
- * Publishing is `.github/workflows/mirror-github-packages.yml`'s protected job.
- */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -22,7 +11,6 @@ export const SOURCE_NAME = "disktop";
 export const MIRROR_NAME = "@dijo-404/disktop";
 export const VERSION = "1.0.0";
 export const MIRROR_ARCHIVE = "dijo-404-disktop-1.0.0.tgz";
-/** The audited `disktop-1.0.0.tgz` npm serves; see docs/release-readiness.md. */
 export const PUBLISHED_SHA256 = "a2deddd76c137e349370fb839b887baff14b3ec27c649f1ce809616bf8b39acd";
 const MIRROR_ORIGIN = "https://npm.pkg.github.com";
 const MANIFEST = "package/package.json";
@@ -30,7 +18,6 @@ const NAME_LINE = /^ {2}"name": "disktop",$/gm;
 
 const digest = (algorithm, bytes, encoding) => createHash(algorithm).update(bytes).digest(encoding);
 
-/** The published package.json text with only its name line changed. */
 export function mirrorManifest(text) {
   const manifest = JSON.parse(text);
   assert.equal(manifest.name, SOURCE_NAME, "the source must be the published disktop package");
@@ -51,7 +38,6 @@ function byName(entries, label) {
   return map;
 }
 
-/** Refuses a mirror whose entries differ from the published ones anywhere but the name line. */
 export function compareMirror(published, mirror) {
   const source = byName(published, "the published tarball");
   const copy = byName(mirror, "the mirror");
@@ -65,7 +51,6 @@ export function compareMirror(published, mirror) {
   }
 }
 
-/** Every path stays under the staging directory; a published name never chooses where to write. */
 export function stagedPath(stage, name) {
   const segments = name.split("/");
   assert.ok(
@@ -75,7 +60,6 @@ export function stagedPath(stage, name) {
   return join(stage, ...segments);
 }
 
-/** Writes `destination/dijo-404-disktop-1.0.0.tgz`; `destination` must not exist yet. */
 export async function packMirror(source, destination, { expectedSha256 = PUBLISHED_SHA256, npm = "npm" } = {}) {
   assert.equal(digest("sha256", await readFile(source), "hex"), expectedSha256, "the source is not the audited published tarball");
   const published = readTarball(source);
@@ -106,7 +90,6 @@ export async function packMirror(source, destination, { expectedSha256 = PUBLISH
   return { archive, sha256: digest("sha256", bytes, "hex"), integrity: `sha512-${digest("sha512", bytes, "base64")}` };
 }
 
-/** Checks a clean install's lockfile: the mirror, from GitHub Packages, with the archive's digest. */
 export function validateInstalledMirror(lock, archiveBytes) {
   const installed = lock.packages?.[`node_modules/${MIRROR_NAME}`];
   assert.equal(installed?.version, VERSION, `the consumer must install ${MIRROR_NAME}@${VERSION}`);

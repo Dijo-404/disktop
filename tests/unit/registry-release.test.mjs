@@ -1,4 +1,3 @@
-/** Release recovery remains read-only and binds bytes, source and signer. */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { chmod, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
@@ -33,6 +32,15 @@ function audit(document = statement()) {
     attestationBundles: [{ predicateType: PROVENANCE, bundle: { dsseEnvelope: { payload: Buffer.from(JSON.stringify(document)).toString("base64") } } }],
   }] };
 }
+
+test("registry verification addresses exactly the requested release version", () => {
+  const load = (version) => spawnSync(process.execPath, ["--input-type=module", "-e",
+    `import { validateMetadata } from "./scripts/verify-registry-release.mjs"; validateMetadata(JSON.parse(process.argv[1]));`,
+    JSON.stringify(metadata()).replaceAll("1.0.0", "2.0.0")], { encoding: "utf8", env: { ...process.env, EXPECTED_VERSION: version } });
+  assert.equal(load("2.0.0").status, 0, load("2.0.0").stderr);
+  assert.notEqual(load("1.0.0").status, 0);
+  assert.match(load("2.0.0/../other").stderr, /exact release version/);
+});
 
 test("release verification accepts only full exact source and artifact digests", () => {
   validateInputs(COMMIT, SHA256);
@@ -143,10 +151,11 @@ test("recovery dispatch has read-only permissions and verifies before executing 
   const workflow = await readFile(new URL("../../.github/workflows/verify-release.yml", import.meta.url), "utf8");
   assert.match(workflow, /permissions:\n  contents: read/);
   assert.doesNotMatch(workflow, /\bsecrets\s*[.\[]|id-token:|contents: write|npm publish\b|npm-publish/);
-  assert.match(workflow, /ref: refs\/tags\/v1\.0\.0/);
+  assert.match(workflow, /ref: refs\/tags\/v\$\{\{ env\.EXPECTED_VERSION \}\}/);
   assert.match(workflow, /expected_commit:/);
   assert.match(workflow, /expected_sha256:/);
   assert.match(workflow, /pull_request:\n    paths:/);
+  assert.match(workflow, /EXPECTED_VERSION: \$\{\{ github\.event_name == 'pull_request' && '1\.0\.0' \|\| inputs\.version \}\}/);
   assert.match(workflow, new RegExp(COMMIT));
   assert.match(workflow, new RegExp(SHA256));
   assert.match(workflow, /npm audit signatures --json --include-attestations/);
@@ -169,7 +178,7 @@ const tool = path.basename(process.argv[1]);
 fs.appendFileSync(process.env.DISKTOP_RETRY_LOG, JSON.stringify([tool, ...process.argv.slice(2)]) + "\\n");
 if (tool === "npm") {
   const count = calls.filter((call) => call[0] === "npm").length + 1;
-  if (process.env.DISKTOP_RETRY_MODE === "available" && count >= 3) process.stdout.write("1.0.0\\n");
+  if (process.env.DISKTOP_RETRY_MODE === "available" && count >= 3) process.stdout.write("2.0.0\\n");
   else process.exitCode = 1;
 }
 `;
@@ -187,7 +196,7 @@ if (tool === "npm") {
     assert.equal(calls.filter((call) => call[0] === "npm").length, views);
     assert.equal(calls.filter((call) => call[0] === "sleep").length, waits);
     for (const call of calls.filter((entry) => entry[0] === "npm")) {
-      assert.deepEqual(call.slice(1), ["view", "disktop@1.0.0", "version", "--registry=https://registry.npmjs.org", "--fetch-retries=0", "--fetch-timeout=10000"]);
+      assert.deepEqual(call.slice(1), ["view", "disktop@2.0.0", "version", "--registry=https://registry.npmjs.org", "--fetch-retries=0", "--fetch-timeout=10000"]);
     }
     for (const call of calls.filter((entry) => entry[0] === "sleep")) assert.deepEqual(call, ["sleep", "10"]);
   });

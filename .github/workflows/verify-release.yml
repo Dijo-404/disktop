@@ -1,4 +1,4 @@
-name: Verify the published initial npm release
+name: Verify a published npm release
 
 on:
   pull_request:
@@ -9,12 +9,19 @@ on:
       - tests/unit/registry-release.test.mjs
   workflow_dispatch:
     inputs:
+      version:
+        description: Published version
+        required: true
+        type: choice
+        options:
+          - 2.0.0
+          - 1.0.0
       expected_commit:
-        description: Full source commit pointed to by v1.0.0
+        description: Full source commit pointed to by the release tag
         required: true
         type: string
       expected_sha256:
-        description: SHA-256 of the exact audited disktop-1.0.0.tgz publication artifact
+        description: SHA-256 of the exact audited publication artifact
         required: true
         type: string
 
@@ -27,6 +34,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
+      EXPECTED_VERSION: ${{ github.event_name == 'pull_request' && '1.0.0' || inputs.version }}
       EXPECTED_COMMIT: ${{ github.event_name == 'pull_request' && '3d6448560d19d75b27fce75765819d89f36be09e' || inputs.expected_commit }}
       EXPECTED_SHA256: ${{ github.event_name == 'pull_request' && 'a2deddd76c137e349370fb839b887baff14b3ec27c649f1ce809616bf8b39acd' || inputs.expected_sha256 }}
     steps:
@@ -46,7 +54,7 @@ jobs:
           NODE
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/v1.0.0
+          ref: refs/tags/v${{ env.EXPECTED_VERSION }}
           path: source
           fetch-depth: 0
           persist-credentials: false
@@ -55,13 +63,13 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
-          test "$(git rev-list -n 1 refs/tags/v1.0.0)" = "$EXPECTED_COMMIT"
+          test "$(git rev-list -n 1 "refs/tags/v$EXPECTED_VERSION")" = "$EXPECTED_COMMIT"
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
           import fs from 'node:fs';
           const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
           assert.equal(pkg.name, 'disktop');
-          assert.equal(pkg.version, '1.0.0');
+          assert.equal(pkg.version, process.env.EXPECTED_VERSION);
           assert.equal(pkg.private, false);
           assert.equal(pkg.repository.url, 'git+https://github.com/Dijo-404/disktop.git');
           NODE
@@ -76,20 +84,20 @@ jobs:
           mkdir "$RUNNER_TEMP/disktop-registry/consumer"
           cd "$RUNNER_TEMP/disktop-registry/consumer"
           printf '%s\n' '{"name":"disktop-release-verification","private":true,"version":"1.0.0"}' > package.json
-          npm install --ignore-scripts --save-exact --no-audit --registry=https://registry.npmjs.org disktop@1.0.0
+          npm install --ignore-scripts --save-exact --no-audit --registry=https://registry.npmjs.org "disktop@$EXPECTED_VERSION"
           npm audit signatures --json --include-attestations --registry=https://registry.npmjs.org > ../signatures.json
       - name: Require verified provenance identity and installed artifact
         run: |
           set -euo pipefail
           node verification/scripts/verify-registry-release.mjs audit "$RUNNER_TEMP/disktop-registry" "$RUNNER_TEMP/disktop-registry/signatures.json"
-          test "$("$RUNNER_TEMP/disktop-registry/consumer/node_modules/.bin/disktop" --version)" = '1.0.0'
+          test "$("$RUNNER_TEMP/disktop-registry/consumer/node_modules/.bin/disktop" --version)" = "$EXPECTED_VERSION"
           "$RUNNER_TEMP/disktop-registry/consumer/node_modules/.bin/disktop" --help
       - name: Run all consumer checks against the exact registry tarball
         working-directory: source
         env:
-          DISKTOP_PACKAGE_TARBALL: ${{ runner.temp }}/disktop-registry/disktop-1.0.0.tgz
+          DISKTOP_PACKAGE_TARBALL: ${{ runner.temp }}/disktop-registry/disktop-${{ env.EXPECTED_VERSION }}.tgz
           DISKTOP_PACKAGE_REQUIRE_ALL_TARGETS: '1'
         run: node --test tests/package/package.test.mjs
       - name: Confirm the registry artifact remains unchanged
         working-directory: ${{ runner.temp }}/disktop-registry
-        run: printf '%s  %s\n' "$EXPECTED_SHA256" 'disktop-1.0.0.tgz' | sha256sum --check --strict
+        run: printf '%s  %s\n' "$EXPECTED_SHA256" "disktop-$EXPECTED_VERSION.tgz" | sha256sum --check --strict

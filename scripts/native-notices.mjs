@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/** Reproduce the notices for the locked helper without compiling any code. */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFile, readdir, writeFile } from "node:fs/promises";
@@ -10,8 +9,8 @@ import { RELEASE_TARGETS } from "./release-targets.mjs";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const OUTPUT = "THIRD_PARTY_NOTICES";
 const INPUTS = [
-  "native/disktop-fs/Cargo.toml",
-  "native/disktop-fs/Cargo.lock",
+  "Cargo.toml",
+  "Cargo.lock",
   "rust-toolchain.toml",
   ".github/actions/release-toolchain/action.yml",
   "scripts/native-notices.mjs",
@@ -39,23 +38,23 @@ async function runtimeAssets(root) {
 
 async function sourceInputs(root) {
   const assets = await runtimeAssets(root);
-  const paths = [...INPUTS, ...assets.map((asset) => asset.file)].sort(compare);
+  const manifests = (await readdir(join(root, "crates"))).map((name) => `crates/${name}/Cargo.toml`);
+  const paths = [...INPUTS, ...manifests, ...assets.map((asset) => asset.file)].sort(compare);
   return (await Promise.all(paths.map(async (path) => `${sha256(await readFile(join(root, path)))}  ${path}`))).join("\n");
 }
 
-/** A network/toolchain-free gate for unit tests and npm pack. */
 export async function checkNoticeInputs(root = ROOT) {
   const actual = await readFile(join(root, OUTPUT), "utf8");
   const recorded = /\nSource inputs \(SHA-256\):\n([\s\S]*?)\nEnd source inputs\.\n/.exec(actual)?.[1];
   if (recorded !== await sourceInputs(root)) {
-    throw new Error("THIRD_PARTY_NOTICES is stale; run node scripts/native-notices.mjs after reviewing the locked dependencies and runtime licences.");
+    throw new Error("THIRD_PARTY_NOTICES is stale; run npm run licenses after reviewing the locked dependencies and runtime licences.");
   }
   const body = /\nNotice body SHA-256: ([a-f0-9]{64})\n([\s\S]*)$/.exec(actual);
   if (body === null || sha256(body[2]) !== body[1]) throw new Error("THIRD_PARTY_NOTICES is incomplete or changed; regenerate and review the full notices.");
 }
 
 function cargoMetadata(root, target) {
-  const result = spawnSync("cargo", ["metadata", "--locked", "--format-version", "1", "--manifest-path", join(root, "native/disktop-fs/Cargo.toml"), "--filter-platform", target], {
+  const result = spawnSync("cargo", ["metadata", "--locked", "--format-version", "1", "--filter-platform", target], {
     cwd: root,
     shell: false,
     encoding: "utf8",
@@ -68,11 +67,11 @@ function cargoMetadata(root, target) {
   return JSON.parse(result.stdout);
 }
 
-/** Include normal dependencies and proc macros conservatively for generated code. */
 export function runtimePackages(metadata) {
   const packages = new Map(metadata.packages.map((entry) => [entry.id, entry]));
   const nodes = new Map(metadata.resolve.nodes.map((entry) => [entry.id, entry]));
-  const pending = [metadata.resolve.root];
+  const members = new Set(metadata.workspace_members);
+  const pending = [...members];
   const reached = new Set();
   while (pending.length > 0) {
     const id = pending.pop();
@@ -84,23 +83,24 @@ export function runtimePackages(metadata) {
       if (dependency.dep_kinds.some((kind) => kind.kind === null)) pending.push(dependency.pkg);
     }
   }
-  return [...reached].filter((id) => id !== metadata.resolve.root).map((id) => packages.get(id));
+  return [...reached].filter((id) => !members.has(id)).map((id) => packages.get(id));
 }
 
 async function noticeFiles(entry) {
   const root = dirname(entry.manifest_path);
   const names = (await readdir(root, { withFileTypes: true })).filter((file) => file.isFile()).map((file) => file.name).sort(compare);
   let selected;
-  if (/(?:^|[ (])MIT(?:$|[ )/])/.test(entry.license ?? "")) {
-    // Select MIT when upstream offers a choice. An AND obligation is additional.
+  if (/(?:^|[ (/])MIT(?:$|[ )/])/.test(entry.license ?? "")) {
     if (entry.license.includes(" AND ") && entry.license !== "(MIT OR Apache-2.0) AND Unicode-3.0") {
       throw new Error(`Review additional licence obligations for ${entry.name}: ${entry.license}.`);
     }
-    selected = names.filter((name) => /^LICENSE[-.]MIT$/i.test(name));
-    if (selected.length === 0 && entry.license === "MIT" && names.includes("LICENSE")) selected = ["LICENSE"];
+    selected = names.filter((name) => /^LICENSE[-._]MIT$/i.test(name));
+    if (selected.length === 0 && (entry.license === "MIT" || entry.name === "ident_case")) selected = names.filter((name) => /^LICENSE(?:\.md|\.txt)?$/.test(name));
     if (entry.license.includes("Unicode-3.0")) selected.push(...names.filter((name) => /^LICENSE[-.]UNICODE$/i.test(name)));
-  } else if (["BSD-3-Clause", "Zlib"].includes(entry.license)) {
+  } else if (["Apache-2.0", "BSD-3-Clause", "Zlib"].includes(entry.license)) {
     selected = names.filter((name) => name === "LICENSE");
+  } else if (entry.license === "Apache-2.0 OR BSL-1.0") {
+    selected = names.filter((name) => name === "LICENSE-BOOST");
   } else {
     throw new Error(`Review the licence choice for ${entry.name}: ${entry.license ?? "no licence declared"}.`);
   }
@@ -132,8 +132,6 @@ async function embeddedNotices(packages) {
   const output = [`\n=== Embedded SQLite ${sqliteVersion} (public domain) ===\nSource: libsqlite3-sys ${sqlite.version}/sqlite3/sqlite3.c\n\n${dedication}\n`];
   const zstdRoot = join(dirname(zstd.manifest_path), "zstd");
   output.push(`\n=== Embedded Zstandard C library (BSD licence choice) ===\nSource: zstd-sys ${zstd.version}/zstd/LICENSE\n\n${await readFile(join(zstdRoot, "LICENSE"), "utf8")}\n`);
-  // Preserve the separate historical BSD-2-Clause and contributor notices in
-  // legacy codecs/xxHash, too. Only comments are copied, never implementations.
   const comments = new Map();
   for (const path of await filesBelow(join(zstdRoot, "lib"))) {
     const text = await readFile(path, "utf8");
@@ -158,7 +156,7 @@ export async function generateNotices(root = ROOT) {
   }
   const packages = [...byId.values()].sort((left, right) => compare(`${left.name}@${left.version}`, `${right.name}@${right.version}`));
   const sections = [
-    "\nThese notices cover the four bundled Linux helper targets, their normal Rust\ndependencies (including proc macros conservatively for generated code), embedded\nC libraries, and the pinned Rust/musl runtimes. Build tools are not distributed.\nFor crates offering alternative licences, the full MIT text below is the selected\noption; additional Unicode terms and all upstream copyright notices are retained.\nZstandard uses its BSD option. Runtime notices retain the upstream alternatives.\nNode and npm dependencies are installed separately with their own notices.\n",
+    "\nThese notices cover the four bundled Linux executables, their normal Rust\ndependencies (including proc macros conservatively for generated code), embedded\nC libraries, and the pinned Rust/musl runtimes. Build tools are not distributed.\nFor crates offering alternative licences, the full MIT text below is the selected\noption; additional Unicode terms and all upstream copyright notices are retained.\nThe Boost option is selected for ryu.\nZstandard uses its BSD option. Runtime notices retain the upstream alternatives.\n",
   ];
   for (const entry of packages) {
     if (!entry.source?.startsWith("registry+")) throw new Error(`Review non-registry native dependency ${entry.name}.`);
@@ -169,15 +167,14 @@ export async function generateNotices(root = ROOT) {
   for (const asset of await runtimeAssets(root)) {
     sections.push(`\n=== ${asset.name} ${asset.version} ===\nSource: ${asset.source}\nSHA-256: ${asset.sha256}\n\n${await readFile(join(root, asset.file), "utf8")}\n`);
   }
-  const body = sections.join("");
+  const body = sections.join("").replaceAll("\r\n", "\n");
   return `Disktop bundled native third-party notices\nGenerated by scripts/native-notices.mjs. Do not edit this file by hand.\n\nSource inputs (SHA-256):\n${await sourceInputs(root)}\nEnd source inputs.\n\nNotice body SHA-256: ${sha256(body)}\n${body}`;
 }
 
-/** Deep release gate: recompute from Cargo's locked graph and upstream files. */
 export async function checkNativeNotices(root = ROOT) {
   const expected = await generateNotices(root);
   if (await readFile(join(root, OUTPUT), "utf8") !== expected) {
-    throw new Error("THIRD_PARTY_NOTICES does not match the locked native sources; run node scripts/native-notices.mjs and review the changes.");
+    throw new Error("THIRD_PARTY_NOTICES does not match the locked native sources; run npm run licenses and review the changes.");
   }
 }
 

@@ -1,0 +1,28 @@
+#!/bin/sh
+self=$(readlink -f "$0") || exit 2
+root=${self%/*/*}
+
+machine=$(uname -m)
+case $machine in
+  x86_64 | amd64) arch=x64 loader=/lib64/ld-linux-x86-64.so.2 ;;
+  aarch64 | arm64) arch=arm64 loader=/lib/ld-linux-aarch64.so.1 ;;
+  *)
+    echo "disktop: no executable for the $machine architecture; x86-64 and ARM64 are supported." >&2
+    exit 2
+    ;;
+esac
+
+# The musl build is static, so it is also right wherever glibc is absent or older than 2.28.
+libc=musl
+if [ -e "$loader" ]; then
+  version=$(getconf GNU_LIBC_VERSION 2>/dev/null)
+  minor=${version#glibc 2.}
+  [ "${minor%%.*}" -ge 28 ] 2>/dev/null && libc=gnu
+fi
+
+binary=$root/vendor/bin/disktop-linux-$arch-$libc
+if [ ! -x "$binary" ]; then
+  echo "disktop: $binary is missing or not executable; reinstall disktop." >&2
+  exit 2
+fi
+exec "$binary" "$@"

@@ -1,14 +1,5 @@
-name: Publish the single initial npm release
+name: Publish the reviewed npm release
 
-# Deliberately manual. Configure the npm-publish environment with a required
-# reviewer and the one-time granular NPM_TOKEN (or DISKTOP) secret before dispatching.
-#
-# Three jobs, one artifact. `build` runs every gate on the reviewed tag, builds
-# the four helpers exactly as CI does, packs the tarball once, and runs the
-# package smoke test against that exact file. `verify` installs the same file,
-# checked by its SHA-256, on ARM64 and on musl. `publish` is the only job that
-# can reach the token or mint a provenance identity, and it publishes that
-# same file, checked by the same SHA-256, without building anything.
 on:
   workflow_dispatch:
     inputs:
@@ -17,13 +8,13 @@ on:
         required: true
         type: choice
         options:
-          - v1.0.0
+          - v2.0.0
       expected_commit:
         description: Full commit SHA pointed to by the reviewed tag
         required: true
         type: string
       confirmation:
-        description: Type PUBLISH v1.0.0 after the Phase 8 gate passes
+        description: Type PUBLISH v2.0.0 after the release gates pass
         required: true
         type: string
 
@@ -31,17 +22,17 @@ permissions:
   contents: read
 
 concurrency:
-  group: disktop-initial-npm-publish
+  group: disktop-npm-publish
   cancel-in-progress: false
 
 jobs:
   build:
-    name: Audit, build, and smoke test the v1.0.0 artifact
+    name: Audit, build, and smoke test the v2.0.0 artifact
     if: >-
       ${{ github.repository == 'Dijo-404/disktop' &&
           github.ref_name == github.event.repository.default_branch &&
-          inputs.release_tag == 'v1.0.0' &&
-          inputs.confirmation == 'PUBLISH v1.0.0' }}
+          inputs.release_tag == 'v2.0.0' &&
+          inputs.confirmation == 'PUBLISH v2.0.0' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:
@@ -57,7 +48,7 @@ jobs:
           exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/v1.0.0
+          ref: refs/tags/v2.0.0
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -71,25 +62,24 @@ jobs:
           REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
-          # workflow_dispatch attests GITHUB_SHA. It must be the tagged source.
           test "$GITHUB_SHA" = "$EXPECTED_COMMIT"
           test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
-          test "$(git rev-list -n 1 v1.0.0)" = "$EXPECTED_COMMIT"
+          test "$(git rev-list -n 1 v2.0.0)" = "$EXPECTED_COMMIT"
           git fetch origin "$DEFAULT_BRANCH"
           git merge-base --is-ancestor HEAD FETCH_HEAD
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
           const expectedRepository = `git+https://github.com/${process.env.REPOSITORY}.git`;
-          if (pkg.name !== 'disktop' || pkg.version !== '1.0.0' || pkg.private !== false) {
-            throw new Error('Tag must contain the public disktop@1.0.0 package');
+          if (pkg.name !== 'disktop' || pkg.version !== '2.0.0' || pkg.private !== false) {
+            throw new Error('Tag must contain the public disktop@2.0.0 package');
           }
           if (pkg.repository?.url !== expectedRepository) {
             throw new Error(`repository.url must be ${expectedRepository}`);
           }
-          const cargo = fs.readFileSync('native/disktop-fs/Cargo.toml', 'utf8');
-          if (!/^version = "1\.0\.0"$/m.test(cargo)) {
-            throw new Error('native/disktop-fs/Cargo.toml must be version 1.0.0, the version its helper reports');
+          const cargo = fs.readFileSync('Cargo.toml', 'utf8');
+          if (!/^version = "2\.0\.0"$/m.test(cargo)) {
+            throw new Error('Cargo.toml must be version 2.0.0, the version the executable reports');
           }
           NODE
       - uses: ./.github/actions/release-toolchain
@@ -99,44 +89,30 @@ jobs:
         run: |
           npm audit
           cargo install --locked cargo-audit --version 0.22.2
-          cargo audit --file native/disktop-fs/Cargo.lock --deny warnings
-      - name: Run TypeScript and contract gates
-        run: |
-          npm run typecheck
-          npm run lint
-          npm test
-      - name: Run Rust gates
-        run: |
-          cargo fmt --manifest-path native/disktop-fs/Cargo.toml --all -- --check
-          cargo clippy --locked --manifest-path native/disktop-fs/Cargo.toml --all-targets -- -D warnings
-          cargo test --locked --manifest-path native/disktop-fs/Cargo.toml
-      - name: Run Linux integration, recovery, terminal, and performance gates
-        run: |
-          npm run test:integration
-          npm run test:recovery
-          npm run test:pty
-          cargo build --release --locked --manifest-path native/disktop-fs/Cargo.toml
-          DISKTOP_REQUIRE_RELEASE_BENCHMARK=1 node --test tests/performance/*.test.mjs
-      # The same script CI runs on every push: --release --locked through
-      # cargo zigbuild, each binary checked against its name, SHA256SUMS
-      # written, and the x86-64 builds asked hello.
-      - name: Build the four release helpers
+          cargo audit --deny warnings
+      - name: Run lint, unit, contract, integration, recovery, and terminal gates
+        run: npm run check
+      - name: Build the four release executables
         run: node scripts/build-release.mjs
-      - name: Verify native checksums and executable bits
+      - name: Verify checksums and executable bits
         working-directory: vendor/bin
         run: |
           set -euo pipefail
           test -s SHA256SUMS
           sha256sum --check --strict SHA256SUMS
           for binary in \
-            disktop-fs-linux-x64-gnu \
-            disktop-fs-linux-x64-musl \
-            disktop-fs-linux-arm64-gnu \
-            disktop-fs-linux-arm64-musl; do
+            disktop-linux-x64-gnu \
+            disktop-linux-x64-musl \
+            disktop-linux-arm64-gnu \
+            disktop-linux-arm64-musl; do
             test -x "$binary"
           done
-      - name: Build the application from a clean dist/
-        run: npm run build
+      - name: Point the remaining suites at the release executable
+        run: |
+          install -D vendor/bin/disktop-linux-x64-gnu target/debug/disktop
+          install -D vendor/bin/disktop-linux-x64-gnu target/release/disktop
+      - name: Require the memory and latency budget
+        run: DISKTOP_REQUIRE_RELEASE_BENCHMARK=1 node --test tests/performance/*.test.mjs
       - name: Require full-disk, full-journal, read-only and cross-device safety
         run: >-
           docker run --rm --cap-add SYS_ADMIN
@@ -160,13 +136,10 @@ jobs:
           set -euo pipefail
           mkdir "$RUNNER_TEMP/release"
           archive="$(npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/release" --silent)"
-          test "$archive" = 'disktop-1.0.0.tgz'
+          test "$archive" = 'disktop-2.0.0.tgz'
           digest="$(sha256sum "$RUNNER_TEMP/release/$archive" | cut -d ' ' -f 1)"
           printf 'archive=%s\nsha256=%s\n' "$archive" "$digest" >> "$GITHUB_OUTPUT"
           echo "$digest  $archive"
-      # The allowlist, checksums, modes, global install, npm exec, scan with
-      # the packaged helper, and the tamper refusals all run against the one
-      # file that will be published; the test fails if it changes that file.
       - name: Smoke test the exact artifact
         env:
           DISKTOP_PACKAGE_TARBALL: ${{ runner.temp }}/release/${{ steps.pack.outputs.archive }}
@@ -208,7 +181,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/v1.0.0
+          ref: refs/tags/v2.0.0
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -249,13 +222,13 @@ jobs:
           "$IMAGE" node --test tests/package/package.test.mjs
 
   publish:
-    name: Publish audited v1.0.0
+    name: Publish audited v2.0.0
     needs: [build, verify]
     if: >-
       ${{ github.repository == 'Dijo-404/disktop' &&
           github.ref_name == github.event.repository.default_branch &&
-          inputs.release_tag == 'v1.0.0' &&
-          inputs.confirmation == 'PUBLISH v1.0.0' }}
+          inputs.release_tag == 'v2.0.0' &&
+          inputs.confirmation == 'PUBLISH v2.0.0' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: npm-publish
@@ -267,11 +240,9 @@ jobs:
         env:
           EXPECTED_COMMIT: ${{ inputs.expected_commit }}
         run: test "$GITHUB_SHA" = "$EXPECTED_COMMIT"
-      # Only the guard and the manifest it reads; nothing from the repository
-      # is installed or run in the job that holds the token.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/v1.0.0
+          ref: refs/tags/v2.0.0
           persist-credentials: false
           sparse-checkout: |
             package.json
@@ -293,18 +264,14 @@ jobs:
         working-directory: ${{ runner.temp }}/release
         run: |
           set -euo pipefail
-          test "$ARCHIVE" = 'disktop-1.0.0.tgz'
+          test "$ARCHIVE" = 'disktop-2.0.0.tgz'
           echo "$SHA256  $ARCHIVE" | sha256sum --check --strict
-      # `npm publish <tarball> --ignore-scripts` runs no lifecycle script, so
-      # the prepublishOnly guard is run here explicitly instead: it refuses
-      # unless this is the publish workflow, dispatched on the default branch,
-      # for the tag matching package.json's version.
+      # npm runs no lifecycle script for a tarball, so the prepublishOnly guard runs here.
       - name: Run the publish guard
         env:
           DISKTOP_RELEASE_TAG: ${{ inputs.release_tag }}
         run: node scripts/prepublish-guard.mjs
-      # NPM_TOKEN takes precedence; DISKTOP is an accepted environment-secret alias.
-      - name: Require the one-time first-publish token
+      - name: Require the publish token
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN || secrets.DISKTOP }}
         run: |
@@ -312,7 +279,7 @@ jobs:
             echo '::error::Missing NPM_TOKEN or DISKTOP in the protected npm-publish environment.'
             exit 1
           fi
-      - name: Publish audited v1.0.0 with provenance
+      - name: Publish audited v2.0.0 with provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN || secrets.DISKTOP }}
           ARCHIVE: ${{ runner.temp }}/release/${{ needs.build.outputs.archive }}
@@ -320,22 +287,21 @@ jobs:
       - name: Verify registry package and provenance
         run: |
           set -euo pipefail
-          # Newly published metadata can lag the successful upload. Retry only
-          # this read: publication above must never be repeated by this loop.
+          # Retry only this read; the publication above must never be repeated.
           for attempt in $(seq 1 32); do
-            if version="$(npm view disktop@1.0.0 version --registry=https://registry.npmjs.org --fetch-retries=0 --fetch-timeout=10000)"; then
-              test "$version" = '1.0.0'
+            if version="$(npm view disktop@2.0.0 version --registry=https://registry.npmjs.org --fetch-retries=0 --fetch-timeout=10000)"; then
+              test "$version" = '2.0.0'
               break
             fi
             if [ "$attempt" -eq 32 ]; then
-              echo '::error::Published disktop@1.0.0 remained unavailable after 32 registry checks.'
+              echo '::error::Published disktop@2.0.0 remained unavailable after 32 registry checks.'
               exit 1
             fi
             echo "Registry metadata is not available yet; retry $attempt of 32 in 10 seconds."
             sleep 10
           done
           mkdir -p "$RUNNER_TEMP/disktop-registry-check"
-          npm install --prefix "$RUNNER_TEMP/disktop-registry-check" --ignore-scripts disktop@1.0.0
+          npm install --prefix "$RUNNER_TEMP/disktop-registry-check" --ignore-scripts disktop@2.0.0
           cd "$RUNNER_TEMP/disktop-registry-check"
           npm audit signatures
-          "$RUNNER_TEMP/disktop-registry-check/node_modules/.bin/disktop" --version
+          test "$("$RUNNER_TEMP/disktop-registry-check/node_modules/.bin/disktop" --version)" = '2.0.0'

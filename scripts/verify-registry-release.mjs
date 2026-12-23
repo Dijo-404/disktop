@@ -1,4 +1,3 @@
-/** Read-only registry verification for the sole initial release. Never publishes. */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
@@ -8,9 +7,11 @@ import { delimiter, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
+const VERSION = process.env.EXPECTED_VERSION ?? "1.0.0";
+assert.match(VERSION, /^\d+\.\d+\.\d+$/, "EXPECTED_VERSION must be an exact release version");
 const REGISTRY = "https://registry.npmjs.org/";
-const TARBALL = `${REGISTRY}disktop/-/disktop-1.0.0.tgz`;
-const ATTESTATIONS = `${REGISTRY}-/npm/v1/attestations/disktop@1.0.0`;
+const TARBALL = `${REGISTRY}disktop/-/disktop-${VERSION}.tgz`;
+const ATTESTATIONS = `${REGISTRY}-/npm/v1/attestations/disktop@${VERSION}`;
 const PROVENANCE = "https://slsa.dev/provenance/v1";
 const REPOSITORY = "https://github.com/Dijo-404/disktop";
 const CERTIFICATE_ISSUER = "https://token.actions.githubusercontent.com";
@@ -53,14 +54,13 @@ async function bytes(response, maximum) {
   }
 }
 
-/** Retry only temporary registry/network availability, with a fixed total bound. */
 export async function registryMetadata({ fetchImpl = fetch, wait = sleep, attempts = 32, delay = 10_000 } = {}) {
   let last;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     let response;
     const signal = AbortSignal.timeout(10_000);
     try {
-      response = await fetchImpl(`${REGISTRY}disktop/1.0.0`, { redirect: "error", signal });
+      response = await fetchImpl(`${REGISTRY}disktop/${VERSION}`, { redirect: "error", signal });
     } catch (error) { last = error; }
     if (response !== undefined) {
       if (response.ok) {
@@ -80,7 +80,7 @@ export async function registryMetadata({ fetchImpl = fetch, wait = sleep, attemp
     }
     if (attempt < attempts) await wait(delay);
   }
-  throw new Error(`disktop@1.0.0 remained unavailable after ${attempts} attempts`, { cause: last });
+  throw new Error(`disktop@${VERSION} remained unavailable after ${attempts} attempts`, { cause: last });
 }
 
 function temporaryBodyFailure(error, signal) {
@@ -94,7 +94,7 @@ function temporaryBodyFailure(error, signal) {
 
 export function validateMetadata(metadata) {
   assert.equal(metadata.name, "disktop");
-  assert.equal(metadata.version, "1.0.0");
+  assert.equal(metadata.version, VERSION);
   assert.equal(metadata.dist?.tarball, TARBALL);
   assert.match(metadata.dist?.integrity ?? "", /^sha512-[A-Za-z0-9+/]{86}==$/);
   assert.equal(metadata.dist.integrity.length, 95, "registry integrity must contain one exact SHA-512 digest");
@@ -105,11 +105,10 @@ export function validateMetadata(metadata) {
   assert.equal(metadata.dist?.attestations?.provenance?.predicateType, PROVENANCE);
 }
 
-/** The input must be npm audit signatures --json --include-attestations output. */
 export function validateVerifiedProvenance(report, commit, integrity) {
   assert.deepEqual(report.invalid, [], "npm found an invalid signature or attestation");
   assert.deepEqual(report.missing, [], "npm found a missing registry signature");
-  const verified = report.verified?.filter((entry) => entry.name === "disktop" && entry.version === "1.0.0");
+  const verified = report.verified?.filter((entry) => entry.name === "disktop" && entry.version === VERSION);
   assert.equal(verified?.length, 1, "npm must cryptographically verify this release's attestation");
   assert.equal(new URL(verified[0].registry).href, REGISTRY);
   const provenances = verified[0].attestationBundles?.filter((entry) => entry.predicateType === PROVENANCE);
@@ -118,7 +117,7 @@ export function validateVerifiedProvenance(report, commit, integrity) {
   assert.equal(statement._type, "https://in-toto.io/Statement/v1");
   assert.equal(statement.predicateType, PROVENANCE);
   const sha512 = Buffer.from(integrity.slice("sha512-".length), "base64").toString("hex");
-  assert.deepEqual(statement.subject, [{ name: "pkg:npm/disktop@1.0.0", digest: { sha512 } }]);
+  assert.deepEqual(statement.subject, [{ name: `pkg:npm/disktop@${VERSION}`, digest: { sha512 } }]);
   const definition = statement.predicate.buildDefinition;
   assert.equal(definition.buildType, "https://slsa-framework.github.io/github-actions-buildtypes/workflow/v1");
   assert.deepEqual(definition.externalParameters.workflow, { ref: "refs/heads/main", repository: REPOSITORY, path: ".github/workflows/publish.yml" });
@@ -147,7 +146,6 @@ async function installedNpmSigstore() {
   throw new Error("The npm executable is unavailable on PATH; its bundled Sigstore verifier is required.");
 }
 
-/** Bind npm's authenticated bundle to the release workflow's certified OIDC identity. */
 export async function verifyProvenanceCertificate(bundle, cacheDirectory, { loadSigstore = installedNpmSigstore } = {}) {
   await mkdir(cacheDirectory, { recursive: true });
   const privateCache = await mkdtemp(join(cacheDirectory, "sigstore-tuf-"));
@@ -179,7 +177,7 @@ async function main() {
     assert.equal(createHash("sha256").update(artifact).digest("hex"), sha256, "registry tarball differs from the audited publication artifact");
     assert.equal(`sha512-${createHash("sha512").update(artifact).digest("base64")}`, metadata.dist.integrity);
     await mkdir(directory);
-    await writeFile(join(directory, "disktop-1.0.0.tgz"), artifact, { flag: "wx" });
+    await writeFile(join(directory, `disktop-${VERSION}.tgz`), artifact, { flag: "wx" });
     await writeFile(join(directory, "metadata.json"), JSON.stringify(metadata), { flag: "wx" });
     process.stdout.write(`Verified registry artifact SHA-256 ${sha256}\n`);
   } else {
@@ -187,12 +185,12 @@ async function main() {
     validateMetadata(metadata);
     const report = JSON.parse(await readFile(reportPath, "utf8"));
     const invocation = validateVerifiedProvenance(report, commit, metadata.dist.integrity);
-    const verified = report.verified.find((entry) => entry.name === "disktop" && entry.version === "1.0.0");
+    const verified = report.verified.find((entry) => entry.name === "disktop" && entry.version === VERSION);
     const provenance = verified.attestationBundles.find((entry) => entry.predicateType === PROVENANCE);
     await verifyProvenanceCertificate(provenance.bundle, join(directory, "provenance-cache"));
     const lock = JSON.parse(await readFile(join(directory, "consumer", "package-lock.json"), "utf8"));
     const installed = lock.packages["node_modules/disktop"];
-    assert.equal(installed.version, "1.0.0");
+    assert.equal(installed.version, VERSION);
     assert.equal(installed.resolved, TARBALL);
     assert.equal(installed.integrity, metadata.dist.integrity, "clean install must use the exact audited registry artifact");
     process.stdout.write(`Verified source ${commit} and cryptographic provenance: ${invocation}\n`);
