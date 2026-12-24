@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { lstat, readlink, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { test } from "node:test";
@@ -119,4 +121,19 @@ test("the tree is removable with rm -rf after cleanup restores the unreadable di
   await fixture.cleanup();
   const { access } = await import("node:fs/promises");
   await assert.rejects(access(fixture.root), { code: "ENOENT" });
+});
+
+test("a temporary directory is removed at exit even when a tool left a locked directory in it", () => {
+  const leave = `
+    import { mkdirSync } from "node:fs";
+    import { temporaryDirectory } from ${JSON.stringify(new URL("../support/binary.mjs", import.meta.url).href)};
+    const path = temporaryDirectory("locked");
+    mkdirSync(path + "/overlay/work", { recursive: true });
+    mkdirSync(path + "/overlay/work/work", { mode: 0 });
+    process.stdout.write(path);
+  `;
+  const { status, stdout, stderr } = spawnSync(process.execPath, ["--input-type=module", "--eval", leave], { encoding: "utf8" });
+  assert.equal(status, 0, stderr);
+  assert.match(stdout, /disktop-locked-/);
+  assert.equal(existsSync(stdout), false, "the directory was left behind");
 });
