@@ -10,7 +10,7 @@ as security problems:
 - a password that reaches a log, a file, an argument or an error message;
 - an administrator scan that can write, delete, or do anything except scan.
 
-[docs/threat-model.md](docs/threat-model.md) lists the risks that are already known and
+[docs/threat-model.md](threat-model.md) lists the risks that are already known and
 accepted.
 
 ## Supported versions

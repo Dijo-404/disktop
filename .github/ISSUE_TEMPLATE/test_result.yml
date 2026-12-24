@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Follow the [tester guide](https://github.com/Dijo-404/disktop/blob/main/docs/tester-guide.md). Record what actually ran; a missing tool, denied permission or absent fixture does not prove the corresponding live feature worked.
-        Use read-only checks on real hardware and run cleanup only in disposable VMs or temporary fixtures. If a result suggests unintended deletion, protected-path bypass, restore corruption, command injection or exposed data, stop and report it privately using [SECURITY.md](https://github.com/Dijo-404/disktop/blob/main/SECURITY.md). Do not post exploitable steps or personal data here.
+        Use read-only checks on real hardware and run cleanup only in disposable VMs or temporary fixtures. If a result suggests unintended deletion, protected-path bypass, restore corruption, command injection or exposed data, stop and report it privately using [SECURITY.md](https://github.com/Dijo-404/disktop/blob/main/docs/SECURITY.md). Do not post exploitable steps or personal data here.
   - type: dropdown
     id: result
     attributes:
@@ -88,5 +88,5 @@ body:
       options:
         - label: I used read-only checks on real hardware and confined cleanup to disposable VMs or temporary fixtures.
           required: true
-        - label: I read SECURITY.md and removed private data and exploitable security details from this report.
+        - label: I read docs/SECURITY.md and removed private data and exploitable security details from this report.
           required: true

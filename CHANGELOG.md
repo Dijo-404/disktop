@@ -5,7 +5,7 @@ All notable changes to Disktop are recorded here. Versions follow [Semantic Vers
 ## 2.0.0 — unreleased
 
 In development. Nothing has been published, and no platform has been validated for it yet.
-Open gates are in [PLAN.md](https://github.com/Dijo-404/disktop/blob/main/PLAN.md).
+Open gates are in [PLAN.md](https://github.com/Dijo-404/disktop/blob/main/docs/PLAN.md).
 
 ### Changed
 

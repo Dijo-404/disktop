@@ -1,7 +1,7 @@
 # Cleanup safety contract
 
 This is the contract for every change Disktop makes. It describes `2.0.0`, which is in
-development; [PLAN.md](../PLAN.md#feature-acceptance-matrix) says what is still unproven.
+development; [PLAN.md](PLAN.md#feature-acceptance-matrix) says what is still unproven.
 The **engine** is the part that touches files: the same executable, started as
 `disktop __engine`. The **client** is the TUI or the command you ran. In short:
 

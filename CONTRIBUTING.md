@@ -8,9 +8,9 @@ release.
 
 ## Start here
 
-1. Read [AGENTS.md](AGENTS.md). It is short and holds the rules.
+1. Read [AGENTS.md](docs/AGENTS.md). It is short and holds the rules.
 2. Read [docs/architecture.md](docs/architecture.md) to see where code belongs.
-3. Find the row for your change in [PLAN.md](PLAN.md#feature-acceptance-matrix).
+3. Find the row for your change in [PLAN.md](docs/PLAN.md#feature-acceptance-matrix).
 
 You need Linux, the Rust version in `rust-toolchain.toml`, and Node.js 24 or later. Node.js
 runs the black-box tests and the release scripts. Disktop itself does not use it. Keep
@@ -126,7 +126,7 @@ Keep a change focused on an owning module and its contracts. Include the relevan
 
 Only the release owner releases Disktop. A release needs:
 
-1. every open gate in [PLAN.md](PLAN.md#quality-ci-and-publication-gate) closed, or deferred
+1. every open gate in [PLAN.md](docs/PLAN.md#quality-ci-and-publication-gate) closed, or deferred
    by the release owner in writing;
 2. green CI on the exact reviewed commit, and a tag on that commit;
 3. the release owner's decision;

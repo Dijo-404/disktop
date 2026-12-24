@@ -2,7 +2,7 @@
 
 This plan says what Disktop is, where code belongs, and what must be proven before a
 release. Read [AGENTS.md](AGENTS.md) for the working rules and
-[docs/architecture.md](docs/architecture.md) for how the parts fit together.
+[docs/architecture.md](architecture.md) for how the parts fit together.
 
 ## Status
 
@@ -13,8 +13,8 @@ release. Read [AGENTS.md](AGENTS.md) for the working rules and
 
 `1.0.0` completed the original Phases 0 to 8, under the release owner's dated deferral
 below. Its tag, source and npm artifact never change. The
-[release record](docs/release-readiness.md) holds the evidence, and
-[CHANGELOG.md](CHANGELOG.md) holds what each phase built. That evidence is about `1.0.0`.
+[release record](release-readiness.md) holds the evidence, and
+[CHANGELOG.md](../CHANGELOG.md) holds what each phase built. That evidence is about `1.0.0`.
 It proves nothing about `2.0.0`.
 
 This plan does not authorise a release. Publishing `2.0.0` needs the release owner's
@@ -24,8 +24,8 @@ decision, the open gates below, and the protected workflow approval.
 
 On **2026-10-07 the release owner deferred** four real-environment checks to testers:
 SMART hardware health, ZFS, WSL, and manager actions other than package-cache cleanup.
-They are **still unvalidated**. The [support matrix](docs/support-matrix.md) records their
-status and the [tester guide](docs/tester-guide.md) says how to run them. The deferral
+They are **still unvalidated**. The [support matrix](support-matrix.md) records their
+status and the [tester guide](tester-guide.md) says how to run them. The deferral
 changed only when those checks happen. It did not mark any of them as passed.
 
 ## Product
@@ -53,7 +53,7 @@ Rules for the whole product:
 - Disktop is **one executable**, `disktop`. The same file also runs as its own engine,
   through the hidden mode `disktop __engine`. The engine walks trees, keeps the index and
   the journal, and changes user files. See
-  [docs/native-protocol.md](docs/native-protocol.md).
+  [docs/native-protocol.md](native-protocol.md).
 - Node.js is not needed at runtime. It is used to install from npm, to run the release
   scripts, and to run the black-box tests.
 - The npm package holds a POSIX shell launcher, `bin/disktop`, four executables, and
@@ -183,7 +183,7 @@ This replaces the separate `du` measurement of `1.0.0`. Its results were never p
 scan's totals.
 
 The decision, and the risk of a user-writable install, are in
-[ADR 0008](docs/adr/0008-native-rust-and-administrator-scans.md).
+[ADR 0008](adr/0008-native-rust-and-administrator-scans.md).
 
 ## Action and safety architecture
 
@@ -212,7 +212,7 @@ refusal, never a reason to try another way.
 
 One race remains. Someone who can write in the same parent directory can swap the last
 part of a path between the check and the action. The window is small and tested, and it is
-documented in [docs/safety.md](docs/safety.md). It cannot be closed.
+documented in [docs/safety.md](safety.md). It cannot be closed.
 
 ### Operation-specific rules
 
@@ -244,7 +244,7 @@ These detectors shipped in `1.0.0`, and `2.0.0` keeps them.
 | Installed apps | Sizes from dpkg, rpm, pacman, Snap, Flatpak, global npm and pip, and AppImages. These are the managers' estimates. |
 | Shared machines | Usage per owner in a stored scan. |
 
-[docs/providers.md](docs/providers.md) has the contract each one follows.
+[docs/providers.md](providers.md) has the contract each one follows.
 
 ## User-facing surfaces
 
@@ -292,7 +292,7 @@ disktop completion bash|zsh|fish
 Results go to stdout; progress and diagnostics go to stderr. Exit status is `0` complete,
 `1` alert threshold reached, `2` input or operational error, `3` incomplete, `130`
 interrupted. CSV cannot start a formula, HTML has no script, and a report never replaces a
-file. The timer runs only `alerts check` and never cleans. [docs/cli.md](docs/cli.md) is
+file. The timer runs only `alerts check` and never cleans. [docs/cli.md](cli.md) is
 the full contract.
 
 ## Feature acceptance matrix
@@ -359,7 +359,7 @@ Rules for tests:
   mounts, and data that changes during a scan.
 - Compare scan totals with `du -x` on the same tree.
 - Investigate a slower or larger result. Do not raise the budget in
-  [ADR 0002](docs/adr/0002-native-helper-and-index.md) to hide it.
+  [ADR 0002](adr/0002-native-helper-and-index.md) to hide it.
 
 ## Working on this plan
 

@@ -5,7 +5,7 @@ Describe the behavior or documentation changed and why it matters to a user.
 ## Plan traceability
 
 - Owning folder or module:
-- [PLAN.md](https://github.com/Dijo-404/disktop/blob/main/PLAN.md) feature acceptance row:
+- [PLAN.md](https://github.com/Dijo-404/disktop/blob/main/docs/PLAN.md) feature acceptance row:
 - Port, schema, provider ID, or persisted format changed (or `none` with a reason):
 
 ## Safety and public behavior

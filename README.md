@@ -234,7 +234,7 @@ npm run check                  # lint and every ordinary test
 
 Start with [CONTRIBUTING.md](https://github.com/Dijo-404/disktop/blob/main/CONTRIBUTING.md).
 Report security problems as described in
-[SECURITY.md](https://github.com/Dijo-404/disktop/blob/main/SECURITY.md).
+[SECURITY.md](https://github.com/Dijo-404/disktop/blob/main/docs/SECURITY.md).
 
 ## License
 

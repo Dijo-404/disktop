@@ -1,6 +1,6 @@
 # Architecture
 
-This describes `2.0.0`, which is in development. [PLAN.md](../PLAN.md) has the scope and
+This describes `2.0.0`, which is in development. [PLAN.md](PLAN.md) has the scope and
 the open gates. This document says where code belongs and why.
 
 ## One executable, two processes
@@ -117,5 +117,5 @@ also [providers.md](providers.md) and [safety.md](safety.md).
 
 Pick the crate. Say which port and schema change, what happens when a tool or permission is
 missing, whether an action can be undone, and what an incomplete result looks like. Find
-the row in the [acceptance matrix](../PLAN.md#feature-acceptance-matrix). Change code and
+the row in the [acceptance matrix](PLAN.md#feature-acceptance-matrix). Change code and
 documents together.

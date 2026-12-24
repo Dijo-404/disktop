@@ -5,7 +5,7 @@ This is the command surface of `2.0.0`, which is not released yet. The parser in
 shell completions are generated from it. The JSON output is defined by the schemas in
 [`schemas/cli/v1/`](../schemas/cli/v1/). `tests/contract/cli-schema.test.mjs` checks the
 schema examples, and `tests/integration/cli-output.test.mjs` checks what the CLI writes on
-a running host. See [PLAN.md](../PLAN.md#cli-and-outputs).
+a running host. See [PLAN.md](PLAN.md#cli-and-outputs).
 
 The **engine** is the part of Disktop that walks directories, keeps the index and changes
 files. It is the same executable, started as `disktop __engine`. That mode is internal: it

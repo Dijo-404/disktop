@@ -56,7 +56,7 @@ Use the repository's [test-result form](https://github.com/Dijo-404/disktop/issu
 for passed, failed or blocked checks, or open a PR updating the relevant support
 matrix row with the same evidence. Report ordinary defects through the
 [bug form](https://github.com/Dijo-404/disktop/issues/new?template=bug_report.yml).
-Follow [SECURITY.md](../SECURITY.md) for exploitable or destructive bugs.
+Follow [SECURITY.md](SECURITY.md) for exploitable or destructive bugs.
 
 Include the package version, source commit or tarball checksum where applicable,
 distribution, kernel, installation method, Node.js version for `1.0.0`, relevant tool versions,

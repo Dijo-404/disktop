@@ -4,13 +4,13 @@ Disktop shows what fills Linux disks and frees space safely. It is one native Ru
 executable, `disktop`, with a TUI, a CLI and JSON output.
 
 Read [PLAN.md](PLAN.md) for scope and open gates,
-[docs/architecture.md](docs/architecture.md) for where code belongs, and
-[docs/safety.md](docs/safety.md) before touching anything that changes files.
+[docs/architecture.md](architecture.md) for where code belongs, and
+[docs/safety.md](safety.md) before touching anything that changes files.
 
 ## Release state
 
 - **`1.0.0` is published and immutable.** npm published it on 2026-10-07 and it was
-  verified independently. The [release record](docs/release-readiness.md) names its tag,
+  verified independently. The [release record](release-readiness.md) names its tag,
   commit and tarball. It also records that the original workflow's registry check failed
   and that later verification succeeded. Never move `v1.0.0`, rebuild its artifact, or
   publish that version again. It was TypeScript with a Rust helper; that source is only at
@@ -18,7 +18,7 @@ Read [PLAN.md](PLAN.md) for scope and open gates,
 - **The GitHub Packages mirror `@dijo-404/disktop@1.0.0` is not a rebuild.** It is the
   published npm tarball with only its package name changed. It was published once, and the
   workflow and script that did it are removed. The
-  [release record](docs/release-readiness.md#github-packages-mirror) links them. Do not
+  [release record](release-readiness.md#github-packages-mirror) links them. Do not
   publish it again.
 - **`2.0.0` is in development and not released.** Do not claim a test, platform or
   publication result for it that you have not seen. Evidence from `1.0.0` does not carry
@@ -30,8 +30,8 @@ Read [PLAN.md](PLAN.md) for scope and open gates,
 - **Deferred manual checks.** On **2026-10-07** the release owner deferred four checks to
   testers: real SMART health, ZFS, WSL, and manager actions other than package caches. They
   are still **unvalidated**. Keep them so in
-  [docs/support-matrix.md](docs/support-matrix.md) until a tester supplies evidence
-  ([guide](docs/tester-guide.md)). The deferral does not mark any of them passed. It waives
+  [docs/support-matrix.md](support-matrix.md) until a tester supplies evidence
+  ([guide](tester-guide.md)). The deferral does not mark any of them passed. It waives
   no automated safety, CI, advisory, performance or package gate.
 
 ## Layout
@@ -53,7 +53,7 @@ Read [PLAN.md](PLAN.md) for scope and open gates,
 - `crates/cli/src/composition.rs` is the only place that builds an adapter. Everything else
   receives its services as arguments.
 - The engine is the same executable started as `disktop __engine`. It speaks JSON Lines
-  over pipes. See [docs/native-protocol.md](docs/native-protocol.md).
+  over pipes. See [docs/native-protocol.md](native-protocol.md).
 - Tests under `tests/` are JavaScript and drive the executable. Rust unit tests sit beside
   the code. Node.js is a development tool, not a runtime requirement.
 
@@ -74,7 +74,7 @@ These have no exceptions.
 - Never call a recursive delete, never build a shell command, and never change files from a
   provider, a view or a command handler.
 - A digest groups candidates. Only a byte-for-byte compare allows releasing one copy
-  because another exists ([ADR 0006](docs/adr/0006-content-identity-and-archive-dependencies.md)).
+  because another exists ([ADR 0006](adr/0006-content-identity-and-archive-dependencies.md)).
 - Publish an output without replacing anything, verify it, and only then touch the source.
 - An item with an intent and no outcome is `uncertain`. Never report it as done.
 - A result keeps selected bytes, bytes moved to Trash, and observed free-space change
@@ -82,13 +82,13 @@ These have no exceptions.
 - Manager commands come from fixed templates in `crates/core/src/domain/managers.rs`. A
   plan file never stores a command. The tool allowlist in `crates/platform/src/tools.rs`
   matches whole argument lists. A named container volume is never offered
-  ([ADR 0007](docs/adr/0007-manager-adapters-and-scoped-privilege.md)).
+  ([ADR 0007](adr/0007-manager-adapters-and-scoped-privilege.md)).
 - If a kernel feature, tool or permission is missing, say why and refuse. Never fall back
   to something less safe.
 
 ## Administrator rights
 
-[ADR 0008](docs/adr/0008-native-rust-and-administrator-scans.md) has the reasons.
+[ADR 0008](adr/0008-native-rust-and-administrator-scans.md) has the reasons.
 
 - Disktop runs as the ordinary user. Two things use `sudo`: an administrator scan, and one
   reviewed manager command at a time.
@@ -135,7 +135,7 @@ These have no exceptions.
   `tests/unit/release-contract.test.mjs` fails when names differ. Checksums are checked at
   build, in CI and in the package tests, not at startup.
 - **Performance.** `npm run bench` measures the budget in
-  [ADR 0002](docs/adr/0002-native-helper-and-index.md). Investigate a regression; do not
+  [ADR 0002](adr/0002-native-helper-and-index.md). Investigate a regression; do not
   restate it as the new budget.
 
 ## Working here
@@ -149,6 +149,6 @@ These have no exceptions.
   undone, what an incomplete result looks like, and what changes in the JSON.
 - Destructive tests run only in temporary directories. Mount tests use a namespace, a
   container or a virtual machine. Never run `sudo` or empty the real Trash in a test.
-- Run `npm run check` before you call work complete. [CONTRIBUTING.md](CONTRIBUTING.md)
+- Run `npm run check` before you call work complete. [CONTRIBUTING.md](../CONTRIBUTING.md)
   lists every script.
 - macOS is out of scope. `crates/platform` is where another system would go.

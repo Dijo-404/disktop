@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        If this may expose data or allow unintended deletion, protected-path bypass, restore corruption, or command injection, stop and report it privately using [SECURITY.md](https://github.com/Dijo-404/disktop/blob/main/SECURITY.md). Do not post exploitable steps, real paths, or personal data in a public issue.
+        If this may expose data or allow unintended deletion, protected-path bypass, restore corruption, or command injection, stop and report it privately using [SECURITY.md](https://github.com/Dijo-404/disktop/blob/main/docs/SECURITY.md). Do not post exploitable steps, real paths, or personal data in a public issue.
         For passed or blocked acceptance checks, use the Test result form and follow the [tester guide](https://github.com/Dijo-404/disktop/blob/main/docs/tester-guide.md).
   - type: dropdown
     id: area
@@ -74,5 +74,5 @@ body:
     attributes:
       label: Public report check
       options:
-        - label: I read SECURITY.md and removed private data and exploitable security details from this report.
+        - label: I read docs/SECURITY.md and removed private data and exploitable security details from this report.
           required: true

@@ -1,6 +1,6 @@
 # Findings and providers
 
-The contract every detector follows, and the detectors Disktop ships. See [PLAN.md](../PLAN.md#provider-inventory-for-the-one-release) for the full acceptance matrix.
+The contract every detector follows, and the detectors Disktop ships. See [PLAN.md](PLAN.md#provider-inventory-for-the-one-release) for the full acceptance matrix.
 
 ## Provider boundary
 
@@ -16,7 +16,7 @@ Every new provider must state:
 4. The capability and permission states it can produce.
 5. Its action reversibility and what a partial or failed result looks like.
 6. Its stable ID and effect on public JSON or saved plan compatibility.
-7. Its fixture and [feature-matrix](../PLAN.md#feature-acceptance-matrix) acceptance check.
+7. Its fixture and [feature-matrix](PLAN.md#feature-acceptance-matrix) acceptance check.
 
 ## What a finding carries
 

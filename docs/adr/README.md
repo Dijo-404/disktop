@@ -44,4 +44,4 @@ Which credible options were evaluated and why were they not selected?
 Which fixture, benchmark, or acceptance test validates the choice?
 ```
 
-An ADR does not override [PLAN.md](../../PLAN.md) or [AGENTS.md](../../AGENTS.md); if a decision changes a contract, update the plan, schema, tests, and affected docs in the same change.
+An ADR does not override [PLAN.md](../PLAN.md) or [AGENTS.md](../AGENTS.md); if a decision changes a contract, update the plan, schema, tests, and affected docs in the same change.
