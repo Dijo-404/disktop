@@ -1,11 +1,11 @@
 # Black-box tests
 
-Most of this drives the native executable: commands as a person runs them, and
-`disktop __engine` over protocol v1. `unit/` tests the scripts and the launcher, the two
-schema tests in `contract/` only check examples, and `package/` runs an installed package.
+Most of this drives the native executable: commands as a person runs them, and `disktop
+__engine` over protocol v1. `unit/` tests the scripts and the launcher, the two schema
+tests in `contract/` only check examples, and `package/` runs an installed package.
 `support/binary.mjs` finds the executable at `DISKTOP_BIN`, or at `target/debug/disktop`
-(`target/release/disktop` for a release benchmark). Each case runs with its own `HOME` and `XDG_*` under the system
-temporary directory, and none of them reaches `sudo`.
+(`target/release/disktop` for a release benchmark). Each case runs with its own `HOME` and
+`XDG_*` under the system temporary directory, and none of them reaches `sudo`.
 
     cargo build --bin disktop
     node --test tests/integration/*.test.mjs

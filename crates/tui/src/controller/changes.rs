@@ -18,7 +18,6 @@ use crate::state::{
 };
 use crate::views::dialogs::review_fits;
 use crate::views::findings::default_operation;
-use crate::views::history::can_undo;
 
 const PLANNABLE: [ActionOperation; 6] = [
     ActionOperation::Trash,
@@ -428,7 +427,7 @@ impl Controller {
         let Some(record) = self.state.selected_record() else {
             return;
         };
-        if can_undo(record, &self.state.history.records) {
+        if record.can_undo(&self.state.history.records) {
             self.state.dialog = Some(Dialog::UndoConfirm {
                 record: record.clone(),
             });
@@ -436,7 +435,7 @@ impl Controller {
         }
         let text = if record.state == JournalState::Uncertain {
             "That action was interrupted and could not be judged; it cannot be undone until it is."
-        } else if can_undo(record, &[]) {
+        } else if record.can_undo(&[]) {
             "This was already put back."
         } else {
             "Only a Trash action leaves something to put back."

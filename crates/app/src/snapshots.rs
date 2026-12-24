@@ -282,7 +282,10 @@ fn compare(earlier: SnapshotSummary, later: SnapshotSummary) -> SnapshotDiff {
             ));
         }
     }
-    if !same_set(&earlier.scope.filesystems, &later.scope.filesystems) {
+    let named = |scope: &SnapshotScope| !lasting_filesystems(scope).is_empty();
+    if named(&earlier.scope) != named(&later.scope) {
+        uncertainty.push("One scan recorded filesystem names and the other only device numbers, as Disktop 1.0.0 did, so whether they covered the same filesystems cannot be checked.".into());
+    } else if !same_set(&earlier.scope.filesystems, &later.scope.filesystems) {
         uncertainty.push("The scans recorded different device numbers, which can change after a reboot or remount, so they may not have covered the same filesystems.".into());
     }
     if directories
@@ -547,6 +550,16 @@ mod tests {
             assert_eq!(diff.uncertain, uncertain, "{earlier:?} {later:?}");
             assert_eq!(diff.uncertainty.len(), usize::from(uncertain));
         }
+    }
+
+    #[test]
+    fn a_scan_that_only_kept_device_numbers_is_not_said_to_have_other_ones() {
+        let diff = compared(
+            snapshot("a", on(&["30"]), &[]),
+            snapshot("b", on(&["btrfs:aaaa"]), &[]),
+        );
+        assert!(diff.uncertainty[0].contains("only device numbers"));
+        assert!(!diff.uncertainty[0].contains("different"));
     }
 
     #[test]

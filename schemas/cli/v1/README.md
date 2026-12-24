@@ -24,9 +24,9 @@ Rules the schemas enforce rather than merely document:
   The separate `elevated` measurement of version 1.0.0 is gone: `scan --sudo` now indexes
   protected directories like any other.
 
-Each command's file narrows the envelope for that command; `error.json` covers a
-command that cannot produce its payload. Exit `1` belongs to `alerts check` alone: the dashboard reports the same alerts
-and still exits `0`.
+Each command's file narrows the envelope for that command; `error.json` covers a command
+that cannot produce its payload. Exit `1` belongs to `alerts check` alone: the dashboard
+reports the same alerts and still exits `0`.
 
 `report-document.json` is the one schema here that is not an envelope. It is the
 standalone document `disktop report --format json` writes: a file somebody keeps, so it

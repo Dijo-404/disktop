@@ -1,6 +1,6 @@
 use disktop_core::domain::sizes::{Units, format_bytes};
 use disktop_core::domain::time::Timestamp;
-use disktop_core::ports::actions::{ItemOutcome, JournalItem, JournalRecord, JournalState};
+use disktop_core::ports::actions::{ItemOutcome, JournalRecord, JournalState};
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::text::{Line, Span};
@@ -17,30 +17,6 @@ const WHEN: usize = 10;
 const RESULT: usize = 11;
 const SIZE: usize = 10;
 const UNDO: usize = 6;
-
-fn put_back(item: &JournalItem, record: &JournalRecord, newest_first: &[JournalRecord]) -> bool {
-    newest_first
-        .iter()
-        .take_while(|later| later.id != record.id)
-        .filter(|later| later.operation == "restore")
-        .flat_map(|later| &later.items)
-        .any(|restored| {
-            restored.outcome == ItemOutcome::Completed && restored.destination == item.destination
-        })
-}
-
-pub fn can_undo(record: &JournalRecord, newest_first: &[JournalRecord]) -> bool {
-    matches!(
-        record.operation.as_str(),
-        "trash" | "copy-move" | "compress"
-    ) && matches!(record.state, JournalState::Complete | JournalState::Partial)
-        && (record.items_omitted.unwrap_or(0) > 0
-            || record.items.iter().any(|item| {
-                item.outcome == ItemOutcome::Completed
-                    && item.destination.is_some()
-                    && !put_back(item, record, newest_first)
-            }))
-}
 
 pub fn operation_text(operation: &str) -> &str {
     match operation {
@@ -132,7 +108,7 @@ pub fn draw(buf: &mut Buffer, area: Rect, context: &ViewContext<'_>) -> Drawn {
         paint(buf, detail, detail_lines(current, detail, context), theme);
     }
 
-    let hints = if can_undo(current, &history.records) {
+    let hints = if current.can_undo(&history.records) {
         vec![("u", "Undo"), ("r", "Refresh"), ("?", "Help")]
     } else {
         hints
@@ -192,7 +168,7 @@ fn record_row(record: &JournalRecord, width: usize, context: &ViewContext<'_>) -
         spans.push(theme.span(role, &pad_start(&text, SIZE, mark)));
         spans.push(Span::raw("  "));
     }
-    if can_undo(record, &state.history.records) {
+    if record.can_undo(&state.history.records) {
         spans.push(theme.span(Role::Bright, "u"));
         spans.push(theme.span(Role::Dim, " Undo"));
     }
@@ -339,6 +315,7 @@ mod tests {
     use super::*;
     use crate::state::Tab;
     use crate::views::fixtures::*;
+    use disktop_core::ports::actions::JournalItem;
 
     #[test]
     fn every_history_page_fits_every_terminal() {
@@ -400,7 +377,7 @@ mod tests {
             (vec![skipped, trashed.clone()], true),
             (vec![trashed.clone(), done.clone()], true),
         ] {
-            assert_eq!(can_undo(&trashed, &newest_first), expected);
+            assert_eq!(trashed.can_undo(&newest_first), expected);
         }
         let mut state = with_history();
         state.history.records.insert(0, done);
@@ -451,7 +428,7 @@ mod tests {
                 true,
             ),
         ] {
-            assert_eq!(can_undo(&record, &[]), expected, "{record:?}");
+            assert_eq!(record.can_undo(&[]), expected, "{record:?}");
         }
     }
 }

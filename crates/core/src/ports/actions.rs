@@ -106,6 +106,31 @@ pub struct JournalRecord {
     pub manager: Option<JournalManager>,
 }
 
+impl JournalRecord {
+    pub fn can_undo(&self, newest_first: &[JournalRecord]) -> bool {
+        matches!(self.operation.as_str(), "trash" | "copy-move" | "compress")
+            && matches!(self.state, JournalState::Complete | JournalState::Partial)
+            && (self.items_omitted.unwrap_or(0) > 0
+                || self.items.iter().any(|item| {
+                    item.outcome == ItemOutcome::Completed
+                        && item.destination.is_some()
+                        && !self.put_back(item, newest_first)
+                }))
+    }
+
+    fn put_back(&self, item: &JournalItem, newest_first: &[JournalRecord]) -> bool {
+        newest_first
+            .iter()
+            .take_while(|later| later.id != self.id)
+            .filter(|later| later.operation == "restore")
+            .flat_map(|later| &later.items)
+            .any(|restored| {
+                restored.outcome == ItemOutcome::Completed
+                    && restored.destination == item.destination
+            })
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct JournalPage {
     pub records: Vec<JournalRecord>,

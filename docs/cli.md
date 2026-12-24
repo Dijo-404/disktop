@@ -175,7 +175,7 @@ nothing, and no detector can delete; acting on a finding is `clean plan` and
 
 Four rules shape the output. Every detector appears in `providers` with its
 capability, including the ones that could not look; `ran` is false when it
-never answered, whether it was absent, denied, or it threw. A detector that is
+never answered, whether it was absent, denied, or it returned an error. A detector that is
 `permission-denied` makes the whole result incomplete — the data is there and
 Disktop could not read it — and the command exits `3`; a `missing-tool`
 detector does not, because the feature is genuinely absent. Every size carries
@@ -242,10 +242,11 @@ freeing the replaced copy's bytes. It is irreversible, so it needs `--permanent`
 time like any other irreversible plan. From an explicit path it takes a pair: `--path` is
 the copy that survives and `--replace PATH` is the copy that becomes a name for it.
 `--keep-path PATH` names the surviving copy explicitly and overrides that order. It must be
-one of the files the plan covers; without it the first one is kept. The plan records which one is kept rather than leaving it to the order of its entries. Before
-anything is linked, the engine reads both files in full and refuses unless they hold
-exactly the same bytes, and refuses again if their owner, group, or permissions differ —
-one inode has one set of those, and linking would silently change the replaced file's.
+one of the files the plan covers; without it the first one is kept. The plan records which
+one is kept rather than leaving it to the order of its entries. Before anything is linked,
+the engine reads both files in full and refuses unless they hold exactly the same bytes,
+and refuses again if their owner, group, or permissions differ — one inode has one set of
+those, and linking would silently change the replaced file's.
 
 `--source permanent` makes the whole plan irreversible and carries the warning that
 says so, because publishing a copy and then releasing the original's bytes is a
@@ -268,10 +269,11 @@ what you confirmed was the selection the old rule described. See
 [providers.md](providers.md#cleanup-rules-somebody-wrote-themselves) and
 [config.example.toml](config.example.toml).
 
-Planning by `FINDING_ID` rediscovers first, so it takes as long as `disktop clean`
-does. Planning `--path` does not. A path whose bytes are not valid UTF-8 cannot be
-given as `--path`, because Disktop refuses an argument that is not UTF-8; such a path is still
-discovered, planned from its finding, moved, and restored byte for byte.
+Planning by `FINDING_ID` rediscovers first, so it takes as long as `disktop clean` does.
+Planning `--path` does not, and a `managers:` finding asks only its own manager. A path
+whose bytes are not valid UTF-8 cannot be given as `--path`, because Disktop refuses an
+argument that is not UTF-8; such a path is still discovered, planned from its finding,
+moved, and restored byte for byte.
 
 ## Finding empty directories and broken links
 
@@ -590,14 +592,15 @@ A `statfs` that does not answer within five seconds — a hard NFS mount whose s
 
 ## Manager actions
 
-`disktop clean` lists what package and container managers can clean, as findings whose
-id starts with `managers:` and whose `managerScope` shows the command line they would
-run. More than three commands are shortened to the first one and a count, and a finding with
-no command, such as the named volumes, has an empty one. The plan holds every command. `disktop clean plan managers:<action>` asks the manager again, now, and stores a
-plan holding the action, its items, and its parameters. The command is derived from
-those by a fixed template every time the plan is read, so an edited plan file cannot
-name a different program or option, and the plan's JSON shows the derived argument
-vectors under `manager.commands`.
+`disktop clean` lists what package and container managers can clean, as findings whose id
+starts with `managers:` and whose `managerScope` shows the command line they would run.
+More than three commands are shortened to the first one and a count, and a finding with no
+command, such as the named volumes, has an empty one. `clean plan --json` lists every
+command. `disktop clean plan managers:<action>` asks the manager again, now, and stores a
+plan holding the action, its items, and its parameters. The command is derived from those
+by a fixed template every time the plan is read, so an edited plan file cannot name a
+different program or option, and the plan's JSON shows the derived argument vectors under
+`manager.commands`.
 
 A manager plan is irreversible and needs `--permanent` at apply time. Apply runs a live
 preflight first: an item that is gone or in use again is skipped, and a kernel purge is
@@ -696,8 +699,9 @@ The filter after `/` is words (the name contains them), `ext:log` or `.log`, `>1
 A review shows what will happen, the items and sizes, whether it can be undone, every
 warning, and the exact commands of a manager action. `y` continues with a reversible plan;
 an irreversible one needs `yes` typed and Enter. On a reversible plan `o` offers another
-operation: Trash, a move to another disk, a compression, permanent removal, or a hardlink for one copy of a duplicate.
-A copy in a duplicate group is never offered plain permanent removal.
+operation: Trash, a move to another disk, a compression, permanent removal, or a hardlink
+for one copy of a duplicate. A copy in a duplicate group is never offered plain permanent
+removal.
 
 A move or a compression first asks for the directory its output goes into: absolute, or `~/`
 for home. A compression left empty goes beside its source. Tab chooses whether the source
