@@ -1,6 +1,6 @@
 # Action threat model
 
-This covers `2.0.0`, which is in development: what Disktop does to a user's files, and how
+This covers `2.0.0`: what Disktop does to a user's files, and how
 it uses administrator rights. It is the reasoning behind [safety.md](safety.md),
 [ADR 0004](adr/0004-reviewed-action-pipeline.md) and
 [ADR 0008](adr/0008-native-rust-and-administrator-scans.md). The engine is the same

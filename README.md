@@ -14,35 +14,22 @@ line with JSON output for scripts.
 - **Changes nothing on its own.** You review every change first. Files go to Trash by
   default, and you can undo that from History.
 
-> **Version 2.0.0 is in development and not released.** This page describes it. The
-> published version is
-> [Disktop 1.0.0 on npm](https://www.npmjs.com/package/disktop/v/1.0.0), from 2026-10-07.
-> It works differently in places: it needs Node.js 24 or 26 to run, and it measures
-> protected directories separately instead of scanning them. The
-> [release record](https://github.com/Dijo-404/disktop/blob/main/docs/release-readiness.md)
-> has its verification, and its own
-> [README](https://github.com/Dijo-404/disktop/blob/v1.0.0/README.md) describes it.
+> **New in 2.0.0:** Disktop is one native program. It no longer needs Node.js to run, and it
+> can scan protected directories as administrator. Scans saved by `1.0.0` cannot be opened, so
+> scan once after upgrading. Undo history keeps working. The
+> [changelog](https://github.com/Dijo-404/disktop/blob/main/CHANGELOG.md) has the rest.
 
 ## Install
 
 ```sh
-npx disktop@1.0.0            # run the published version without installing
-npm install -g disktop@1.0.0 # or install the `disktop` command
+npx disktop            # run it without installing
+npm install -g disktop # or install the `disktop` command
 ```
 
-`1.0.0` is also on
-[GitHub Packages](https://github.com/Dijo-404/disktop/pkgs/npm/disktop) as
-`@dijo-404/disktop`. Only the package name differs. GitHub asks for a token even for public
-packages: use a personal access token (classic) with `read:packages` as the password.
+[GitHub Packages](https://github.com/Dijo-404/disktop/pkgs/npm/disktop) has only `1.0.0`, as
+`@dijo-404/disktop`. You can also [build Disktop from source](#development).
 
-```sh
-npm login --scope=@dijo-404 --auth-type=legacy --registry=https://npm.pkg.github.com
-npm install -g @dijo-404/disktop@1.0.0
-```
-
-To try 2.0.0, [build it from source](#development).
-
-What 2.0.0 needs:
+What Disktop needs:
 
 | | |
 | --- | --- |

@@ -9,7 +9,7 @@ release. Read [AGENTS.md](AGENTS.md) for the working rules and
 | Version | State |
 | --- | --- |
 | `1.0.0` | Published on npm on 2026-10-07 and verified independently. TypeScript with a Rust helper. |
-| `2.0.0` | In development and **not released**. One native Rust program. Its gates below are open. |
+| `2.0.0` | One native Rust program. The release owner decided on 2026-12-24 to release it from the tag `v2.0.0`. The [release record](release-readiness.md) says whether it was published and verified. |
 
 `1.0.0` completed the original Phases 0 to 8, under the release owner's dated deferral
 below. Its tag, source and npm artifact never change. The
@@ -17,8 +17,8 @@ below. Its tag, source and npm artifact never change. The
 [CHANGELOG.md](../CHANGELOG.md) holds what each phase built. That evidence is about `1.0.0`.
 It proves nothing about `2.0.0`.
 
-This plan does not authorise a release. Publishing `2.0.0` needs the release owner's
-decision, the open gates below, and the protected workflow approval.
+This plan does not authorise a release. Publishing a version needs the release owner's
+decision, the gates below, and the protected workflow approval.
 
 ### Deferred manual checks
 
@@ -332,7 +332,9 @@ close one.
 
 ## Quality, CI, and publication gate
 
-All of these are **open for `2.0.0`**. The commands are the scripts in `package.json`.
+Every gate must pass on the exact commit that is tagged. The publish workflow runs them again
+before it publishes, with 400,000 entries for memory and speed; the million-entry run is done
+by hand. The commands are the scripts in `package.json`.
 
 | Gate | Command |
 | --- | --- |

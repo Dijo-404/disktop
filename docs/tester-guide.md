@@ -7,39 +7,24 @@ until a result has been reviewed.
 
 There are two versions to know about:
 
-- **`1.0.0`** is published on npm. It needs Node.js 24.21.0 or later in the 24 line, or
-  26.10.0 or later in the 26 line.
-- **`2.0.0`** is in development and not published. It is a different, native program and
-  needs no Node.js to run. A result for `1.0.0` does not count for `2.0.0`, so please say
-  which one you tested.
+- **`2.0.0`** is a native program and needs no Node.js to run. Test this one.
+- **`1.0.0`** is the version before it. It needs Node.js 24.21.0 or later in the 24 line, or
+  26.10.0 or later in the 26 line. A result for `1.0.0` does not count for `2.0.0`, so please
+  say which one you tested.
 
 Both need Linux 5.6 or later to scan and clean up, on x86-64 or ARM64.
 
 ## Get the version under test
 
-**The published version**, as an ordinary account:
+**From npm**, as an ordinary account:
 
 ```sh
-npm install -g disktop@1.0.0
+npm install -g disktop
 disktop --version
 uname -srmo
 ```
 
-To test the exact tarball, take it from the
-[registry](https://registry.npmjs.org/disktop/-/disktop-1.0.0.tgz). Its SHA-256 is
-`a2deddd76c137e349370fb839b887baff14b3ec27c649f1ce809616bf8b39acd`.
-
-```sh
-sha256sum /absolute/path/disktop-1.0.0.tgz
-npm install --prefix "$HOME/disktop-acceptance" --ignore-scripts \
-  /absolute/path/disktop-1.0.0.tgz
-"$HOME/disktop-acceptance/node_modules/.bin/disktop" --version
-```
-
-`v1.0.0` is commit `3d6448560d19d75b27fce75765819d89f36be09e`. Later documents in the
-repository are not part of it.
-
-**The development version**, from source. You need Rust and Node.js; see
+**From source.** You need Rust and Node.js; see
 [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ```sh

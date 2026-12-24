@@ -1,6 +1,6 @@
 # ADR 0008: One native executable, and administrator scans that only read
 
-Status: accepted for `2.0.0`, which is not released
+Status: accepted for `2.0.0`
 
 Supersedes [ADR 0001](0001-terminal-renderer.md). Amends
 [ADR 0002](0002-native-helper-and-index.md), [ADR 0003](0003-prebuilt-binary-packaging.md),

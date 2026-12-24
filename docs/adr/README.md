@@ -11,7 +11,7 @@ Architecture decision records (ADRs) explain choices that affect multiple module
 | [0005](0005-lossless-values-in-contracts.md) | Decimal strings and base64 path bytes in every contract | accepted |
 | [0006](0006-content-identity-and-archive-dependencies.md) | A digest groups candidates, a byte compare authorises a mutation | accepted |
 | [0007](0007-manager-adapters-and-scoped-privilege.md) | Manager actions are derived argv, journalled by the helper, escalated one command at a time | accepted, amended by 0008 |
-| [0008](0008-native-rust-and-administrator-scans.md) | One native Rust executable, and administrator scans that give up root and only read | accepted, not released |
+| [0008](0008-native-rust-and-administrator-scans.md) | One native Rust executable, and administrator scans that give up root and only read | accepted |
 
 Records 0001 to 0007 were written for `1.0.0`. They keep their original text. A note at the
 top of each says what `2.0.0` changed.

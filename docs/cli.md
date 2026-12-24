@@ -1,6 +1,6 @@
 # CLI contract
 
-This is the command surface of `2.0.0`, which is not released yet. The parser in
+This is the command surface of `2.0.0`. The parser in
 `crates/cli/src/parser.rs` defines every command and option once, and `--help` and the
 shell completions are generated from it. The JSON output is defined by the schemas in
 [`schemas/cli/v1/`](../schemas/cli/v1/). `tests/contract/cli-schema.test.mjs` checks the

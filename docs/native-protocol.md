@@ -1,6 +1,6 @@
 # Engine protocol
 
-Status: protocol version 1, as `2.0.0` uses it. `2.0.0` is not released.
+Status: protocol version 1,  as `2.0.0` uses it.
 [`schemas/native/v1/`](../schemas/native/v1/) is the normative wire contract:
 `request.json` is one line in, `event.json` one line out.
 

@@ -2,8 +2,8 @@
 
 Thank you for helping. Disktop deletes files, so changes are checked with care.
 
-**State of the project.** `1.0.0` is published on npm and never changes. `2.0.0`, a native
-Rust program, is in development and not released. These instructions do not authorise a
+**State of the project.** A published version never changes. `1.0.0` was a TypeScript program.
+`2.0.0` is the native Rust program in this repository. These instructions do not authorise a
 release.
 
 ## Start here

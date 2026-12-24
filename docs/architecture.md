@@ -1,6 +1,6 @@
 # Architecture
 
-This describes `2.0.0`, which is in development. [PLAN.md](PLAN.md) has the scope and
+This describes `2.0.0`. [PLAN.md](PLAN.md) has the scope and
 the open gates. This document says where code belongs and why.
 
 ## One executable, two processes

@@ -2,11 +2,10 @@
 
 This page says what Disktop needs, and what has been checked on which system.
 
-- **`2.0.0` is in development. No platform has been validated for it yet.** What it needs is
-  below. What CI is set up to check is below as well; a check that is set up is not a result.
-- **The results further down are from `1.0.0`**, the published version. It was a different
-  program, so they do not prove anything about `2.0.0`. The
-  [release record](release-readiness.md) has the details.
+- **For `2.0.0`**, this page lists what it needs, what CI checks on every commit, and what was
+  seen on real systems. Anything not listed as checked is not validated.
+- **The results further down are from `1.0.0`**. It was a different program, so they do not
+  prove anything about `2.0.0`. The [release record](release-readiness.md) has the details.
 - **Four checks were deferred to testers on 2026-10-07** by the release owner: SMART health,
   ZFS, WSL, and manager actions other than package caches. They are still **unvalidated**, for
   both versions.
@@ -27,19 +26,18 @@ The launcher checks the architecture and glibc version only. It does not check c
 
 ## Administrator access
 
-All of these are **not validated**.
+| Case | What should happen | Checked |
+| --- | --- | --- |
+| `sudo` with a password | One prompt, then a complete scan. | On 2026-12-24 on one Arch host with Btrfs on LUKS: 8,907,237 entries on four disks and no directory refused. The scan stayed incomplete because an NTFS disk could not read 25 files. |
+| A wrong password | Nothing changes. | In a container with a real `sudo`, before the last changes to `2.0.0`. The test suites use a stand-in for `sudo`. |
+| An account that needs no password | No prompt for a scan. The TUI asks for a typed `yes` before a change. | The change, in the same container. |
+| No `sudo`, or an account that may not use it | An ordinary scan with `scan-not-administrator`. The TUI asks for a typed `yes` before a change. | The change, in the same container. |
+| `sudo` set to keep no login (`timestamp_timeout=0`, or one login per process) | Administrator scans from the TUI are unavailable, with that reason. | Not validated. |
+| `sudo-rs` | Not known. | Not validated. |
+| FUSE and NFS mounts that refuse root | FUSE should work, because the scan runs with your user ID. NFS may still refuse. | Not validated. |
+| Btrfs snapshots | Listed, not counted, with `snapshot-not-counted`. | 42 snapshots on the same Arch host. |
 
-| Case | What should happen |
-| --- | --- |
-| `sudo` with a password | One prompt, then a complete scan. |
-| An account that needs no password | No prompt for a scan. The TUI asks for a typed `yes` before a change. |
-| No `sudo`, or an account that may not use it | An ordinary scan with `scan-not-administrator`. The TUI asks for a typed `yes` before a change. |
-| `sudo` set to keep no login (`timestamp_timeout=0`, or one login per process) | Administrator scans from the TUI are unavailable, with that reason. |
-| `sudo-rs` | Not known. |
-| FUSE and NFS mounts that refuse root | FUSE should work, because the scan runs with your user ID. NFS may still refuse. |
-| Btrfs snapshots | Listed, not counted, with `snapshot-not-counted`. |
-
-## What CI is set up to check for 2.0.0
+## What CI checks for 2.0.0
 
 `scripts/build-release.mjs` builds all four executables. The publish workflow builds them the
 same way.

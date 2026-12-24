@@ -2,10 +2,10 @@
 
 All notable changes to Disktop are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## 2.0.0 — unreleased
+## 2.0.0 — 2026-12-24
 
-In development. Nothing has been published, and no platform has been validated for it yet.
-Open gates are in [PLAN.md](https://github.com/Dijo-404/disktop/blob/main/docs/PLAN.md).
+The [support matrix](https://github.com/Dijo-404/disktop/blob/main/docs/support-matrix.md)
+says what was checked on which system, and what still is not.
 
 ### Changed
 
