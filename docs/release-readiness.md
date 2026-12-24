@@ -1,10 +1,27 @@
-# 1.0.0 release and validation
+# Release records
 
-This is the record of `1.0.0`. It describes that version only: its Node.js program, its
-separate Rust helper, and the checks that were run on them. **`2.0.0` is a
-new native program, and nothing here is evidence for it.** Its gates are in
-[PLAN.md](PLAN.md#quality-ci-and-publication-gate). Its publication is recorded here once it has
-been verified.
+## 2.0.0
+
+`disktop@2.0.0` was published on npm on **2026-12-24 at 06:02:10.532 UTC**, and `latest` points
+to it. The tag, the commit and the artifact never change.
+
+| Evidence | Recorded result |
+| --- | --- |
+| Tag and commit | `v2.0.0`, `5fc030b01794e39cd07e7a0b02d5143c1daa6c87` |
+| CI on that commit | [Run 51511354576](https://github.com/Dijo-404/disktop/actions/runs/51511354576), 23 of 23 jobs |
+| Publication | [Run 51512841581](https://github.com/Dijo-404/disktop/actions/runs/51512841581), approved by the release owner in `npm-publish`. Its registry check passed. |
+| Artifact | `disktop-2.0.0.tgz`, SHA-256 `576d54a5b7f45668cbfb3f35b4c225a99782f4f22979aa4694dfc5150703c6ed`, integrity `sha512-X5/DasVvtFtheGPUeXxHkxmDgNC8g15T9jhV/eN+0UCPcLBABbchLCcdBFIdzxee1Qh8a1o9aTFE3nXAsQK8sA==` |
+| Check outside the workflow | The tarball from npm has the SHA-256 the workflow recorded. `npm audit signatures` verified the registry signature and the attestation. |
+| Verification workflow | [Run 51524609485](https://github.com/Dijo-404/disktop/actions/runs/51524609485) of `verify-release.yml` passed against the published package. |
+| Memory and speed at one million entries | Run by hand on 2026-12-24, on the CI build of commit `41b193a`. The program in the artifact is identical to it. All five tests passed: engine peak 22.5 MiB, first progress after 102 ms. |
+
+What was seen on real systems, and what is still not validated, is in the
+[support matrix](support-matrix.md).
+
+## 1.0.0
+
+This part is the record of `1.0.0`. It describes that version only: its Node.js program, its
+separate Rust helper, and the checks that were run on them. It is no evidence for `2.0.0`.
 
 `disktop@1.0.0` is publicly available on npm, with `latest` pointing to `1.0.0`.
 The registry records publication at **2026-10-07 18:05:58.620 UTC**. The same
@@ -26,7 +43,7 @@ and cryptographic signature/provenance verification passed after the original
 publish workflow's immediate registry check failed. The read-only remote verification
 recovery also passed, without repeating publication.
 
-## Publication and verification
+### Publication and verification
 
 | Evidence | Recorded result |
 | --- | --- |
@@ -50,7 +67,7 @@ These are postrelease repository records. The tagged source and npm tarball reta
 their original documentation; later documentation commits neither move `v1.0.0`
 nor replace its artifact. See [the publication record and verification procedure](../CONTRIBUTING.md#publish-100).
 
-## GitHub Packages mirror
+### GitHub Packages mirror
 
 GitHub's npm registry accepts only owner-scoped names, so `disktop@1.0.0` is mirrored
 there as `@dijo-404/disktop@1.0.0` by
@@ -77,7 +94,7 @@ publishing run, and npm signed its own provenance statement while publishing.
 | Visibility and link | The [package page](https://github.com/Dijo-404/disktop/pkgs/npm/disktop) is visible without signing in and links this repository. Installing still requires a GitHub token with `read:packages`. |
 | Open advisories at mirroring | RustSec published RUSTSEC-2026-0391, -0398, -0403 and -0410 (plus unsoundness warnings) against `zstd` 0.14.0, `zstd-safe` 8.0.0 and `zstd-sys` 2.1.0 on 2026-10-16, after `1.0.0` passed its advisory gate. The helper in both the npm package and the mirror is that `1.0.0` build. It creates one encoder or decoder per operation over files it wrote itself, and does not use the seekable, dictionary, training, `StableInBuffer` or WebAssembly paths the advisories name. The release owner approved mirroring the unchanged artifact on 2026-11-08; a fix needs a separately authorised maintenance release. npm's open advisories at that date affected development dependencies only. |
 
-## Executed gates
+### Executed gates
 
 | Gate | Result |
 | --- | --- |
@@ -114,7 +131,7 @@ installation hook, compilation requirement, source, tests, user data or developm
 dependencies. [Package tests](../tests/package/package.test.mjs) inspect its contents,
 permissions and checksums, and run what is installed from it.
 
-## Changed contracts and regression ownership
+### Changed contracts and regression ownership
 
 | Owning boundary | Contract/acceptance effect | Fixtures and tests |
 | --- | --- | --- |

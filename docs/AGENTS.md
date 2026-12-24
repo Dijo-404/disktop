@@ -20,11 +20,11 @@ Read [PLAN.md](PLAN.md) for scope and open gates,
   workflow and script that did it are removed. The
   [release record](release-readiness.md#github-packages-mirror) links them. Do not
   publish it again.
-- **`2.0.0` is released from the tag `v2.0.0`.** Once npm has it, it is as immutable as
-  `1.0.0`: never move the tag, rebuild the artifact or publish it again. The
-  [release record](release-readiness.md) says whether it was published and verified. Do not
-  claim a test, platform or publication result that you have not seen. Evidence from `1.0.0`
-  does not carry over.
+- **`2.0.0` is published and immutable.** npm published it on 2026-12-24 and it was
+  verified. It is the `latest` version. Never move `v2.0.0`, rebuild its artifact, or publish
+  it again. A change after it needs a new version. The [release record](release-readiness.md)
+  has the evidence. Do not claim a test, platform or publication result that you have not
+  seen. Evidence from one version does not carry over to another.
 - **Release rule.** A release needs the open gates in PLAN.md, a reviewed commit with green
   CI, the release owner's decision, and approval of the protected publish workflow. After
   publishing, a registry install and the provenance are verified. `prepublishOnly` refuses

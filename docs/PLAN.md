@@ -9,7 +9,7 @@ release. Read [AGENTS.md](AGENTS.md) for the working rules and
 | Version | State |
 | --- | --- |
 | `1.0.0` | Published on npm on 2026-10-07 and verified independently. TypeScript with a Rust helper. |
-| `2.0.0` | One native Rust program. The release owner decided on 2026-12-24 to release it from the tag `v2.0.0`. The [release record](release-readiness.md) says whether it was published and verified. |
+| `2.0.0` | Published on npm on 2026-12-24 and verified. One native Rust program. The [release record](release-readiness.md) has the evidence. |
 
 `1.0.0` completed the original Phases 0 to 8, under the release owner's dated deferral
 below. Its tag, source and npm artifact never change. The
