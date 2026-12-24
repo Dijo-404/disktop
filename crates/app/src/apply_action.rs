@@ -257,10 +257,6 @@ mod tests {
             Ok(self.stored.clone().filter(|plan| plan.id == id))
         }
 
-        fn list(&self) -> Result<Vec<ActionPlan>> {
-            unreachable!()
-        }
-
         fn prune(&self, _: Timestamp) -> Result<usize> {
             unreachable!()
         }

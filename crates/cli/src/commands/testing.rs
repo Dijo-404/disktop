@@ -37,7 +37,7 @@ use disktop_core::ports::scan::{
     ScanRequest, ScanTotals,
 };
 use disktop_core::ports::snapshots::{
-    RetentionLimits, SNAPSHOT_VERSION, SnapshotScope, SnapshotStore, SnapshotSummary,
+    RetentionLimits, SnapshotScope, SnapshotStore, SnapshotSummary,
 };
 use disktop_core::{CancelToken, Error, Result};
 use serde_json::Value;
@@ -90,7 +90,6 @@ pub fn entry(id: &str, at: &str) -> IndexedEntry {
 
 pub fn snapshot(id: &str) -> SnapshotSummary {
     SnapshotSummary {
-        version: SNAPSHOT_VERSION,
         id: id.into(),
         scan_id: "scan-1".into(),
         scanned_at: "2026-09-29T08:15:04.117Z".into(),
@@ -650,7 +649,6 @@ impl Fake {
                 variables: BTreeMap::new(),
                 user_id: 1000,
                 now,
-                stale_after_days: 180,
                 app_image_roots: Vec::new(),
                 artifact_directories: Vec::new(),
                 large_log_bytes: 0,
@@ -684,14 +682,11 @@ impl Fake {
                         cross_filesystems: false,
                         accounting: Accounting::Allocated,
                         excludes: excludes.clone(),
-                        throttle_bytes_per_second: None,
                     },
                 )),
                 explore,
                 snapshots,
                 defaults: ScanDefaults {
-                    accounting: Accounting::Allocated,
-                    cross_filesystems: false,
                     excludes,
                     retention: RetentionLimits {
                         keep_latest: 20,

@@ -5,6 +5,5 @@ pub struct NotificationOutcome {
 }
 
 pub trait NotificationPort: Send + Sync {
-    fn id(&self) -> &str;
     fn send(&self, title: &str, body: &str) -> NotificationOutcome;
 }

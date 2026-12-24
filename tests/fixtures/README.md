@@ -16,5 +16,8 @@ UTF-8, an emoji, a 255-byte name — with each one's exact bytes in its manifest
 `node scripts/generate-fixtures.mjs standard` (or `large 1000000`) builds one outside the
 test runner and prints its path; removing it is then your job.
 
+`managers/` holds saved output from apt, dpkg, rpm and systemd-tmpfiles. The Rust tests in
+`crates/platform/src/managers/` include these files when they compile.
+
 Mount behaviour — bind mounts, nested mounts, another filesystem — cannot be faked with
 files. `tests/integration/scan.test.mjs` builds those inside a private mount namespace.

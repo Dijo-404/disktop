@@ -2,22 +2,16 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { test } from "node:test";
-import { BINARY, disktop as run, isolated, temporaryDirectory, validated } from "../support/binary.mjs";
+import { BINARY, disktop as run, envelope as envelopeFrom, isolated, temporaryDirectory, validated } from "../support/binary.mjs";
 
 const home = temporaryDirectory();
 const disktop = (args) => run(home, args);
-
-function envelopeFrom(result) {
-  assert.notEqual(result.stdout.trim(), "", `no stdout; stderr was: ${result.stderr}`);
-  return JSON.parse(result.stdout);
-}
 
 const validate = (schema, document) => validated(document, schema);
 
 test("a refused command still emits a schema-valid error envelope on stdout", () => {
   const result = disktop(["report", "--format", "json", "--json"]);
-  const envelope = envelopeFrom(result);
-  validate("error", envelope);
+  const envelope = envelopeFrom(result, "error");
   validate("report", envelope);
   assert.equal(result.status, 2);
   assert.equal(envelope.error.code, "invalid-input");
@@ -49,7 +43,7 @@ test("text output stays usable when stdout is a pipe rather than a terminal", ()
 
 test("disktop clean plan refuses a protected path without touching it", () => {
   const result = disktop(["clean", "plan", "--path", "/etc/passwd", "--json"]);
-  const envelope = envelopeFrom(result);
+  const envelope = envelopeFrom(result, "error");
 
   assert.equal(result.status, 2);
   assert.equal(envelope.error.code, "protected-path");
@@ -58,7 +52,7 @@ test("disktop clean plan refuses a protected path without touching it", () => {
 
 test("disktop clean apply refuses a plan nobody reviewed", () => {
   const result = disktop(["clean", "apply", "plan-does-not-exist", "--yes", "--json"]);
-  const envelope = envelopeFrom(result);
+  const envelope = envelopeFrom(result, "error");
 
   assert.equal(result.status, 2);
   assert.equal(envelope.error.code, "invalid-plan");

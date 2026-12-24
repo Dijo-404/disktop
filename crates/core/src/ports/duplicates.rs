@@ -10,7 +10,6 @@ pub struct DuplicateQuery {
     pub under_path: RawPath,
     pub minimum_bytes: Bytes,
     pub maximum_groups: Option<usize>,
-    pub maximum_files_per_group: Option<usize>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

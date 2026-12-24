@@ -246,7 +246,6 @@ pub fn environment(tree: Tree) -> DiscoveryEnvironment {
         variables: BTreeMap::new(),
         user_id: USER,
         now: Timestamp::from_millis(0),
-        stale_after_days: 183,
         app_image_roots: vec![],
         artifact_directories: ["node_modules", "target", "__pycache__", "build"]
             .map(Into::into)

@@ -141,13 +141,11 @@ impl FootprintPort for IndexFootprint {
             max_depth: None,
             admin: false,
         };
-        let mut warnings = Vec::new();
         let mut finished = None;
         let outcome = self.options.measurement.run(
             &request,
             &mut |event| match event {
                 ScanEvent::Progress { .. } => {}
-                ScanEvent::Warning(warning) => warnings.push(warning),
                 ScanEvent::Complete {
                     scan_id,
                     accounting,
@@ -173,7 +171,7 @@ impl FootprintPort for IndexFootprint {
             return Ok(nothing_measured(paths, NO_RESULT, NO_RESULT.into()));
         };
 
-        warnings.extend(completeness.warnings);
+        let warnings = completeness.warnings;
         let missed = |path: &RawPath| {
             let below = |missed: &RawPath| is_within(path.bytes(), missed.bytes());
             completeness.excluded_mounts.iter().any(below)
@@ -316,7 +314,6 @@ impl IndexSearchPort for IndexFootprint {
                     owner_id: total.owner_id,
                     entries: total.entries,
                     allocated_bytes: total.allocated_bytes,
-                    apparent_bytes: total.apparent_bytes,
                 })
                 .collect(),
             searched: true,
@@ -545,7 +542,6 @@ mod tests {
 
     fn scan(id: &str, root: &str) -> SnapshotSummary {
         SnapshotSummary {
-            version: 1,
             id: id.into(),
             scan_id: id.into(),
             scanned_at: "2026-09-30T08:00:00.000Z".into(),

@@ -1,8 +1,10 @@
 # Black-box tests
 
-Everything here except `unit/` drives the native executable: commands as a person runs them,
-and `disktop __engine` over protocol v1. `support/binary.mjs` finds it at `DISKTOP_BIN`, or
-at `target/debug/disktop`. Each case runs with its own `HOME` and `XDG_*` under the system
+Most of this drives the native executable: commands as a person runs them, and
+`disktop __engine` over protocol v1. `unit/` tests the scripts and the launcher, the two
+schema tests in `contract/` only check examples, and `package/` runs an installed package.
+`support/binary.mjs` finds the executable at `DISKTOP_BIN`, or at `target/debug/disktop`
+(`target/release/disktop` for a release benchmark). Each case runs with its own `HOME` and `XDG_*` under the system
 temporary directory, and none of them reaches `sudo`.
 
     cargo build --bin disktop
@@ -24,4 +26,6 @@ Run `performance/` alone; a busy machine changes what it measures.
 | `DISKTOP_TEST_REQUIRE_FILESYSTEM_FAULTS=1` | fails instead of skipping when mounts cannot be faked |
 
 `node tests/support/managers-disposable.mjs apt|dnf|pacman` runs a real package manager in a
-throwaway container. It needs `DISKTOP_BIN` to name a static (musl) build.
+throwaway container. It mounts `DISKTOP_BIN`, or `target/debug/disktop`, which must run in
+the Ubuntu, Fedora and Arch images. CI uses the release glibc build. A local build may need
+a newer glibc than an image has, and then a static (musl) build works.

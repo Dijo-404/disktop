@@ -426,22 +426,15 @@ fn invalid(table: &str, key: &str, message: &str) -> Error {
     refused(format!("'{table}{separator}{key}' {message}"))
 }
 
-disktop_core::string_enum!(ConfigSource {
-    File => "file",
-    Defaults => "defaults",
-});
-
 #[derive(Clone, Debug, PartialEq)]
 pub struct LoadedConfig {
     pub config: DisktopConfig,
-    pub source: ConfigSource,
     pub problem: Option<String>,
 }
 
 pub fn load_config_file(config_file: &Path) -> LoadedConfig {
     let defaults = |problem| LoadedConfig {
         config: DisktopConfig::default(),
-        source: ConfigSource::Defaults,
         problem,
     };
     let shown = config_file.display();
@@ -453,7 +446,6 @@ pub fn load_config_file(config_file: &Path) -> LoadedConfig {
     match parse_config_document(&source) {
         Ok(config) => LoadedConfig {
             config,
-            source: ConfigSource::File,
             problem: None,
         },
         Err(error) => defaults(Some(format!("{shown} was not applied: {error}"))),
@@ -709,17 +701,14 @@ mod tests {
             ("broken.toml", "was not applied: config.toml line 1: "),
         ] {
             let loaded = load_config_file(&at(name));
-            assert_eq!(loaded.source, ConfigSource::Defaults);
             assert_eq!(loaded.config, DisktopConfig::default());
             assert!(loaded.problem.unwrap().contains(reason), "{name}");
         }
         let missing = load_config_file(&at("missing.toml"));
-        assert_eq!(
-            (missing.source, missing.problem),
-            (ConfigSource::Defaults, None)
-        );
+        assert_eq!(missing.config, DisktopConfig::default());
+        assert_eq!(missing.problem, None);
         let linked = load_config_file(&at("linked.toml"));
-        assert_eq!((linked.source, linked.problem), (ConfigSource::File, None));
+        assert_eq!(linked.problem, None);
         assert_eq!(linked.config.units, Units::Si);
     }
 }

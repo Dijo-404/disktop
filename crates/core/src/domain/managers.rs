@@ -108,7 +108,6 @@ pub struct ManagerActionSpec {
     pub item_pattern: Option<Pattern>,
     pub max_items: usize,
     pub parameter_patterns: &'static [(&'static str, Pattern)],
-    pub summary: &'static str,
     pub warnings: &'static [&'static str],
     pub regeneration_cost: Option<&'static str>,
     pub commands: fn(&[ManagerItem], &ManagerParameters) -> Vec<ManagerCommand>,
@@ -250,7 +249,6 @@ const MANAGER_CHOOSES: ManagerActionSpec = ManagerActionSpec {
     item_pattern: None,
     max_items: 0,
     parameter_patterns: &[],
-    summary: "Remove temporary files the system's tmpfiles.d age rules have retired",
     warnings: &[
         "Only what this system's own tmpfiles.d rules allow is removed; Disktop picks no files.",
     ],
@@ -288,7 +286,6 @@ pub static MANAGER_ACTIONS: &[ManagerActionSpec] = &[
         action: ManagerActionId::AptClean,
         adapter: ManagerAdapterId::Apt,
         item_pattern: Some(is_deb_file),
-        summary: "Remove the package files apt downloaded into /var/cache/apt/archives",
         regeneration_cost: Some(
             "apt downloads a package again the next time it installs or upgrades it.",
         ),
@@ -299,7 +296,6 @@ pub static MANAGER_ACTIONS: &[ManagerActionSpec] = &[
         action: ManagerActionId::DnfCleanPackages,
         adapter: ManagerAdapterId::Dnf,
         item_pattern: Some(is_rpm_file),
-        summary: "Remove the package files dnf keeps in its cache",
         regeneration_cost: Some(
             "dnf downloads a package again the next time it installs or upgrades it.",
         ),
@@ -310,7 +306,6 @@ pub static MANAGER_ACTIONS: &[ManagerActionSpec] = &[
         action: ManagerActionId::PacmanCleanUninstalled,
         adapter: ManagerAdapterId::Pacman,
         item_pattern: Some(is_pacman_file),
-        summary: "Remove cached pacman packages that are not installed",
         warnings: &[
             "pacman also drops the sync databases of repositories that are no longer configured.",
         ],
@@ -324,7 +319,6 @@ pub static MANAGER_ACTIONS: &[ManagerActionSpec] = &[
         action: ManagerActionId::JournaldVacuum,
         adapter: ManagerAdapterId::Journald,
         parameter_patterns: &[("keepBytes", is_journal_size)],
-        summary: "Remove archived journal files until the journal is below the size configured to keep",
         warnings: &["The active journal file is never removed; only sealed, archived ones are."],
         regeneration_cost: Some("Log entries in the removed files are gone."),
         commands: |_, parameters| {
@@ -340,7 +334,6 @@ pub static MANAGER_ACTIONS: &[ManagerActionSpec] = &[
         needs_items: true,
         item_pattern: Some(is_snap_revision),
         max_items: 500,
-        summary: "Remove snap revisions that are installed but disabled",
         warnings: &["A removed revision can no longer be reverted to."],
         commands: |items, _| {
             items
@@ -357,7 +350,6 @@ pub static MANAGER_ACTIONS: &[ManagerActionSpec] = &[
         action: ManagerActionId::FlatpakRemoveUnusedUser,
         adapter: ManagerAdapterId::Flatpak,
         privilege: ManagerPrivilege::User,
-        summary: "Remove Flatpak runtimes and extensions no installed application uses, in your own installation",
         warnings: &[FLATPAK_WARNING],
         regeneration_cost: Some(FLATPAK_COST),
         commands: |_, _| {
@@ -371,7 +363,6 @@ pub static MANAGER_ACTIONS: &[ManagerActionSpec] = &[
     ManagerActionSpec {
         action: ManagerActionId::FlatpakRemoveUnusedSystem,
         adapter: ManagerAdapterId::Flatpak,
-        summary: "Remove Flatpak runtimes and extensions no installed application uses, in the system installation",
         warnings: &[FLATPAK_WARNING],
         regeneration_cost: Some(FLATPAK_COST),
         commands: |_, _| {
@@ -392,7 +383,6 @@ pub static MANAGER_ACTIONS: &[ManagerActionSpec] = &[
         action: ManagerActionId::DockerRemoveDanglingImages,
         adapter: ManagerAdapterId::Docker,
         item_pattern: Some(is_image_id),
-        summary: "Remove Docker images no tag or container refers to",
         warnings: &[CONTAINER_WARNING],
         regeneration_cost: IMAGE_COST,
         commands: |items, _| each_item("docker", &["image", "rm", "--"], items),
@@ -401,7 +391,6 @@ pub static MANAGER_ACTIONS: &[ManagerActionSpec] = &[
     ManagerActionSpec {
         action: ManagerActionId::DockerRemoveStoppedContainers,
         adapter: ManagerAdapterId::Docker,
-        summary: "Remove stopped Docker containers",
         warnings: STOPPED_WARNINGS,
         commands: |items, _| each_item("docker", &["container", "rm", "--"], items),
         ..CONTAINER_ITEMS
@@ -409,7 +398,6 @@ pub static MANAGER_ACTIONS: &[ManagerActionSpec] = &[
     ManagerActionSpec {
         action: ManagerActionId::DockerRemoveAnonymousVolumes,
         adapter: ManagerAdapterId::Docker,
-        summary: "Remove anonymous Docker volumes no container uses",
         warnings: VOLUME_WARNINGS,
         commands: |items, _| each_item("docker", &["volume", "rm", "--"], items),
         ..CONTAINER_ITEMS
@@ -418,7 +406,6 @@ pub static MANAGER_ACTIONS: &[ManagerActionSpec] = &[
         action: ManagerActionId::DockerPruneBuildCache,
         adapter: ManagerAdapterId::Docker,
         privilege: ManagerPrivilege::User,
-        summary: "Remove Docker build cache no image refers to",
         warnings: &["Only dangling build cache is removed; cache an image still refers to stays."],
         regeneration_cost: Some("The next build that needs those layers builds them again."),
         commands: |_, _| fixed("docker", &["builder", "prune", "--force"]),
@@ -428,7 +415,6 @@ pub static MANAGER_ACTIONS: &[ManagerActionSpec] = &[
         action: ManagerActionId::PodmanRemoveDanglingImages,
         adapter: ManagerAdapterId::Podman,
         item_pattern: Some(is_image_id),
-        summary: "Remove Podman images no tag or container refers to",
         warnings: &[CONTAINER_WARNING],
         regeneration_cost: IMAGE_COST,
         commands: |items, _| each_item("podman", &["image", "rm", "--"], items),
@@ -437,7 +423,6 @@ pub static MANAGER_ACTIONS: &[ManagerActionSpec] = &[
     ManagerActionSpec {
         action: ManagerActionId::PodmanRemoveStoppedContainers,
         adapter: ManagerAdapterId::Podman,
-        summary: "Remove stopped Podman containers",
         warnings: STOPPED_WARNINGS,
         commands: |items, _| each_item("podman", &["container", "rm", "--"], items),
         ..CONTAINER_ITEMS
@@ -445,7 +430,6 @@ pub static MANAGER_ACTIONS: &[ManagerActionSpec] = &[
     ManagerActionSpec {
         action: ManagerActionId::PodmanRemoveAnonymousVolumes,
         adapter: ManagerAdapterId::Podman,
-        summary: "Remove anonymous Podman volumes no container uses",
         warnings: VOLUME_WARNINGS,
         commands: |items, _| each_item("podman", &["volume", "rm", "--"], items),
         ..CONTAINER_ITEMS
@@ -456,7 +440,6 @@ pub static MANAGER_ACTIONS: &[ManagerActionSpec] = &[
         needs_items: true,
         item_pattern: Some(is_linux_package),
         max_items: 64,
-        summary: "Purge kernel packages that are neither running nor the newest installed",
         warnings: &[
             "dpkg removes exactly these packages and refuses if anything else depends on them; it never removes anything else.",
         ],
@@ -470,7 +453,6 @@ pub static MANAGER_ACTIONS: &[ManagerActionSpec] = &[
         needs_items: true,
         item_pattern: Some(is_kernel_package),
         max_items: 64,
-        summary: "Erase kernel packages that are neither running nor the newest installed",
         warnings: &[
             "rpm removes exactly these packages and refuses if anything else depends on them; it never removes anything else.",
         ],
@@ -482,7 +464,6 @@ pub static MANAGER_ACTIONS: &[ManagerActionSpec] = &[
     ManagerActionSpec {
         action: ManagerActionId::TmpfilesCleanUser,
         privilege: ManagerPrivilege::User,
-        summary: "Remove your temporary files your user tmpfiles.d age rules have retired",
         warnings: &[
             "Only what your own tmpfiles.d rules allow is removed; Disktop picks no files.",
         ],
@@ -491,7 +472,6 @@ pub static MANAGER_ACTIONS: &[ManagerActionSpec] = &[
     },
     ManagerActionSpec {
         action: ManagerActionId::TmpfilesCleanCrash,
-        summary: "Remove crash reports and core dumps the system's tmpfiles.d age rules have retired",
         warnings: &[
             "Only what this system's own tmpfiles.d age rules allow is removed under /var/crash and /var/lib/systemd/coredump; Disktop picks no files.",
         ],

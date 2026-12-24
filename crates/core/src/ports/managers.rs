@@ -63,7 +63,6 @@ pub struct ManagerProposal {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ManagerDiscovery {
-    pub adapter: ManagerAdapterId,
     pub capability: Capability,
     pub proposals: Vec<ManagerProposal>,
     pub warnings: Vec<Warning>,

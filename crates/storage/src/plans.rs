@@ -63,13 +63,6 @@ impl PlanStore for FilePlanStore {
         Ok(self.read(id))
     }
 
-    fn list(&self) -> Result<Vec<ActionPlan>> {
-        let ids = record_ids(&self.directory)?;
-        let mut plans: Vec<ActionPlan> = ids.iter().filter_map(|id| self.read(id)).collect();
-        plans.sort_by(|left, right| right.created_at.cmp(&left.created_at));
-        Ok(plans)
-    }
-
     fn prune(&self, now: Timestamp) -> Result<usize> {
         let mut removed = 0;
         for id in record_ids(&self.directory)? {
@@ -465,11 +458,9 @@ mod tests {
     fn a_missing_directory_is_empty_but_a_broken_one_is_an_error() {
         let (root, store) = store();
         let now = at("2026-10-01T09:00:00.000Z");
-        assert_eq!(store.list().unwrap(), []);
         assert_eq!(store.prune(now).unwrap(), 0);
         assert_eq!(store.get("plan-does-not-exist").unwrap(), None);
         fs::write(root.path().join("plans"), "not a directory").unwrap();
-        assert!(store.list().is_err());
         assert!(store.prune(now).is_err());
     }
 
@@ -522,10 +513,9 @@ mod tests {
         fs::write(root.path().join("outside.json"), "keep this").unwrap();
 
         assert_eq!(store.get("plan-forged").unwrap(), None);
-        let ids: Vec<String> = store.list().unwrap().into_iter().map(|p| p.id).collect();
-        assert_eq!(ids, [current.id.as_str(), "plan-old"]);
         assert_eq!(store.prune(at("2026-10-01T09:30:00.000Z")).unwrap(), 1);
-        assert_eq!(store.list().unwrap(), [current]);
+        assert_eq!(store.get("plan-old").unwrap(), None);
+        assert_eq!(store.get(&current.id).unwrap(), Some(current));
         assert_eq!(
             fs::read_to_string(root.path().join("outside.json")).unwrap(),
             "keep this"
@@ -548,7 +538,7 @@ mod tests {
         for id in ["pipe", "link", "future", "large"] {
             assert_eq!(store.get(id).unwrap(), None, "{id}");
         }
-        assert_eq!(store.list().unwrap(), [saved]);
+        assert_eq!(store.get(&saved.id).unwrap(), Some(saved));
     }
 
     #[test]

@@ -355,7 +355,7 @@ mod tests {
     use std::sync::{Arc, Mutex};
 
     use disktop_core::domain::models::IndexedEntry;
-    use disktop_core::domain::rules::validate_rule;
+    use disktop_core::domain::rules::validate_rules;
     use disktop_core::ports::providers::{IndexSearch, IndexSearchPort, OwnerUsageReading};
     use serde_json::{Value, json};
 
@@ -456,7 +456,7 @@ mod tests {
             .as_object_mut()
             .unwrap()
             .extend(overrides.as_object().unwrap().clone());
-        validate_rule(&block).unwrap()
+        validate_rules(&[block]).unwrap().remove(0)
     }
 
     fn entry(path: &str, allocated_bytes: Bytes) -> IndexedEntry {

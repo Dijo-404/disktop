@@ -29,7 +29,6 @@ pub type SnapshotTotals = ScanTotals;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct SnapshotSummary {
-    pub version: u32,
     pub id: String,
     pub scan_id: String,
     pub scanned_at: String,

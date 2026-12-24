@@ -330,7 +330,6 @@ pub(crate) mod testing {
             variables: BTreeMap::new(),
             user_id: 1000,
             now: Timestamp::parse_iso("2026-10-01T00:00:00.000Z").unwrap(),
-            stale_after_days: 183,
             app_image_roots: vec![],
             artifact_directories: [
                 "node_modules",

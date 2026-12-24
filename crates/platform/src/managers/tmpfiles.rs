@@ -93,7 +93,6 @@ impl ManagerAdapter for TmpfilesAdapter {
         check(cancel)?;
         if !(self.installed)("systemd-tmpfiles") {
             return Ok(missing(
-                self.id(),
                 "systemd-tmpfiles is not installed on this machine.",
             ));
         }
@@ -132,7 +131,6 @@ impl ManagerAdapter for TmpfilesAdapter {
             });
         }
         Ok(discovered(
-            self.id(),
             "systemd-tmpfiles is installed.",
             proposals,
             vec![],

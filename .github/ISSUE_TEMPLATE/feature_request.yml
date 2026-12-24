@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Read [PLAN.md](https://github.com/Dijo-404/disktop/blob/main/PLAN.md) first. The Linux features in its acceptance matrix are already in scope for the single 1.0.0 release. Use this form to clarify a behavior or propose an additional need.
+        Read [PLAN.md](https://github.com/Dijo-404/disktop/blob/main/PLAN.md) first. The Linux features in its acceptance matrix are already in scope for `2.0.0`, which is in development. Use this form to clarify a behavior or propose an additional need.
   - type: textarea
     id: user-goal
     attributes:

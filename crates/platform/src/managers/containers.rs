@@ -351,7 +351,7 @@ impl ManagerAdapter for ContainerAdapter {
         let mut warnings = vec![];
         let images = match self.images(&mut warnings, cancel)? {
             Ok(images) => images,
-            Err(capability) => return Ok(unavailable(self.id(), self.explain(capability))),
+            Err(capability) => return Ok(unavailable(self.explain(capability))),
         };
         let containers = self.containers(&mut warnings, cancel)?;
         let volumes = self.volumes(&mut warnings, cancel)?;
@@ -403,7 +403,6 @@ impl ManagerAdapter for ContainerAdapter {
             )),
         }
         Ok(discovered(
-            self.id(),
             format!("{} answered.", self.command()),
             proposals,
             warnings,

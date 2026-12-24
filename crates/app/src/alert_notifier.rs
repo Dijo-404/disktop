@@ -32,10 +32,6 @@ mod tests {
     struct Port(Mutex<Vec<(String, String)>>);
 
     impl NotificationPort for Port {
-        fn id(&self) -> &str {
-            "fake"
-        }
-
         fn send(&self, title: &str, body: &str) -> NotificationOutcome {
             self.0.lock().unwrap().push((title.into(), body.into()));
             NotificationOutcome {

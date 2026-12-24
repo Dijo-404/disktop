@@ -1,6 +1,6 @@
 use crate::cancel::CancelToken;
 use crate::domain::errors::Result;
-use crate::domain::models::{Bytes, EntryKind, IndexedEntry, ScanCompleteness, Warning};
+use crate::domain::models::{Bytes, EntryKind, IndexedEntry, ScanCompleteness};
 use crate::domain::paths::RawPath;
 
 crate::string_enum!(Accounting {
@@ -34,7 +34,6 @@ pub enum ScanEvent {
         inaccessible_directories: u64,
         current_path: Option<RawPath>,
     },
-    Warning(Warning),
     Complete {
         scan_id: String,
         accounting: Accounting,

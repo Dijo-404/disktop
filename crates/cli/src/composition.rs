@@ -188,7 +188,6 @@ pub fn build_context(output: Arc<dyn CliOutput>) -> Result<CliContext> {
         variables: environment.clone(),
         user_id: uid.into(),
         now: now(),
-        stale_after_days: config.find.stale_after_days,
         app_image_roots: raw_paths(&config.providers.app_image_roots),
         artifact_directories: config.providers.artifact_directories,
         large_log_bytes: config.providers.large_log_bytes,
@@ -314,7 +313,6 @@ pub fn build_context(output: Arc<dyn CliOutput>) -> Result<CliContext> {
             cross_filesystems: config.scan.cross_filesystems,
             accounting: config.scan.accounting,
             excludes: excludes.clone(),
-            throttle_bytes_per_second: None,
         },
     ));
     let report = Arc::new(ReportService::new(ReportDependencies {
@@ -378,8 +376,6 @@ pub fn build_context(output: Arc<dyn CliOutput>) -> Result<CliContext> {
             explore,
             snapshots,
             defaults: ScanDefaults {
-                accounting: config.scan.accounting,
-                cross_filesystems: config.scan.cross_filesystems,
                 excludes,
                 retention,
                 ask_administrator,
@@ -669,7 +665,6 @@ mod tests {
             variables: BTreeMap::new(),
             user_id: 1000,
             now: Timestamp::from_millis(0),
-            stale_after_days: 180,
             app_image_roots: Vec::new(),
             artifact_directories: Vec::new(),
             large_log_bytes: 0,

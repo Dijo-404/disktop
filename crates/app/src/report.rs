@@ -448,7 +448,6 @@ pub(crate) mod fixture {
 
     pub fn snapshot() -> SnapshotSummary {
         SnapshotSummary {
-            version: 1,
             id: "snap-2026-09-29T08-15-04-117Z-0a1b2c3d".into(),
             scan_id: "scan-1759190400-0a1b2c3d".into(),
             scanned_at: "2026-09-29T08:15:04.117Z".into(),
@@ -943,7 +942,6 @@ mod tests {
             variables: BTreeMap::new(),
             user_id: 1000,
             now: Timestamp::from_millis(0),
-            stale_after_days: 180,
             app_image_roots: Vec::new(),
             artifact_directories: Vec::new(),
             large_log_bytes: 0,

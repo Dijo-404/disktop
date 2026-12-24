@@ -73,7 +73,6 @@ pub struct OwnerUsage {
     pub owner_id: u64,
     pub entries: u64,
     pub allocated_bytes: Bytes,
-    pub apparent_bytes: Bytes,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -116,7 +115,6 @@ pub struct DiscoveryEnvironment {
     pub variables: BTreeMap<String, String>,
     pub user_id: u64,
     pub now: Timestamp,
-    pub stale_after_days: u32,
     pub app_image_roots: Vec<RawPath>,
     pub artifact_directories: Vec<String>,
     pub large_log_bytes: Bytes,

@@ -97,9 +97,9 @@ impl ManagerAdapter for FlatpakAdapter {
             });
         }
         Ok(if proposals.is_empty() {
-            missing(self.id(), "flatpak is not installed or did not answer.")
+            missing("flatpak is not installed or did not answer.")
         } else {
-            discovered(self.id(), "flatpak answered.", proposals, vec![])
+            discovered("flatpak answered.", proposals, vec![])
         })
     }
 

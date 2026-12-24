@@ -139,13 +139,8 @@ impl DuplicatePort for NativeScanner {
             "underPath": query.under_path.base64(),
             "minimumBytes": query.minimum_bytes.to_string(),
         });
-        for (name, limit) in [
-            ("maximumGroups", query.maximum_groups),
-            ("maximumFilesPerGroup", query.maximum_files_per_group),
-        ] {
-            if let Some(limit) = limit {
-                arguments[name] = limit.into();
-            }
+        if let Some(limit) = query.maximum_groups {
+            arguments["maximumGroups"] = limit.into();
         }
         let mut client = (self.options.start)()?;
         let event = client.read_only(
@@ -370,7 +365,6 @@ mod tests {
             under_path: RawPath::from_utf8("/h"),
             minimum_bytes: 1,
             maximum_groups: Some(5),
-            maximum_files_per_group: None,
         }
     }
 

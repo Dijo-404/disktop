@@ -1,9 +1,9 @@
 use disktop_app::encode::without_nulls;
 pub use disktop_app::encode::{
     encode_alert, encode_capability, encode_category_total, encode_completeness, encode_device,
-    encode_filesystem, encode_finding, encode_finding_size, encode_indexed_entry,
-    encode_provider_report, encode_raw_path, encode_raw_paths, encode_scan_totals,
-    encode_storage_volume, encode_type_total, encode_unmounted_volume, encode_warning,
+    encode_filesystem, encode_finding, encode_indexed_entry, encode_provider_report,
+    encode_raw_path, encode_raw_paths, encode_scan_totals, encode_storage_volume,
+    encode_type_total, encode_unmounted_volume, encode_warning,
 };
 use disktop_app::snapshots::DirectoryChange;
 use disktop_core::domain::actions::{ActionPlan, ActionResult, PlannedEntry};
