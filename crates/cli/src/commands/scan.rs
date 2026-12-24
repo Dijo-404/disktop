@@ -130,7 +130,8 @@ pub fn run_scan(context: &CliContext, options: &ScanOptions) -> Result<i32> {
         .iter()
         .any(|warning| warning.code == "cancelled");
     let exit_code = exit_after(interrupted || cancelled, exit_for(completeness.complete));
-    let mut warnings = ordered_warnings(completeness);
+    let mut warnings = context.startup_warnings.clone();
+    warnings.extend(ordered_warnings(completeness));
     if let Some(reason) = declined {
         let missing = if completeness.inaccessible_directories > 0 {
             ", so what only root can read is missing"
@@ -316,6 +317,19 @@ mod tests {
         assert_eq!(ran.status, 130);
         assert_eq!(ran.envelope()["status"], "incomplete");
         assert_eq!(ran.warning_codes(), ["cancelled"]);
+    }
+
+    #[test]
+    fn a_scan_says_when_the_configuration_was_not_applied() {
+        let mut fake = Fake::new();
+        fake.context.startup_warnings = vec![Warning::new(
+            "config-not-applied",
+            "config.toml was not applied.",
+        )];
+        let ran = fake.run(&["scan", "--json"]);
+        assert_eq!(ran.status, 0);
+        assert_eq!(ran.warning_codes(), ["config-not-applied"]);
+        assert!(fake.run(&["scan"]).err.contains("was not applied"));
     }
 
     #[test]
