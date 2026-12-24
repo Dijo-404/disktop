@@ -25,8 +25,7 @@ Rules the schemas enforce rather than merely document:
   protected directories like any other.
 
 Each command's file narrows the envelope for that command; `error.json` covers a
-command that cannot produce its payload, including one that is declared but not yet
-built. Exit `1` belongs to `alerts check` alone: the dashboard reports the same alerts
+command that cannot produce its payload. Exit `1` belongs to `alerts check` alone: the dashboard reports the same alerts
 and still exits `0`.
 
 `report-document.json` is the one schema here that is not an envelope. It is the
@@ -43,7 +42,7 @@ still bites. `tests/integration/cli-output.test.mjs` validates what the CLI actu
 writes on a running host against these same schemas, so an example cannot drift away from
 the output it claims to describe.
 
-Commands gain their schema in the phase that implements them; a schema change that is not
-backward compatible needs a new version directory, not an edit here.
+A new command comes with its schema; a schema change that is not backward compatible needs
+a new version directory, not an edit here.
 
 `devices` includes `volumes`: every persistent partition and logical volume, including firmware/recovery, swap, optical media and unknown signatures. `deviceIds` preserves all physical parents for RAID/LVM; `mounts` carries byte-exact visible mount points. `unknown` means no readable signature, never empty. `in-use` means a backing partition has open logical children. No volume is mounted, unlocked or mutated by inventory. Missing topology or unreadable capacity remains an incomplete result with warnings. The existing `unmounted` data-volume subset remains available. Reports reuse the same volume contract.

@@ -7,7 +7,7 @@ test -f /workspace/disktop/tests/integration/managers-privileged.test.mjs
 # Refuse a writable checkout before even bootstrapping packages.
 awk '$5 == "/workspace/disktop" && $6 ~ /(^|,)ro(,|$)/ { isolated = 1 } END { exit !isolated }' /proc/self/mountinfo
 test -f /run/disktop-gate-node
-# A static (musl) build: the gate images carry different C libraries.
+# The gate images carry different C libraries: stop here if this build cannot run.
 /run/disktop-gate-bin --version
 cp /run/disktop-gate-node /usr/local/bin/disktop-gate-node
 chmod 0755 /usr/local/bin/disktop-gate-node

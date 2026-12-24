@@ -186,10 +186,7 @@ impl ManagerAdapter for PackageCacheAdapter {
         check(cancel)?;
         let tool = self.spec.tool;
         if !(self.installed)(tool) {
-            return Ok(missing(
-                self.id(),
-                format!("{tool} is not installed on this machine."),
-            ));
+            return Ok(missing(format!("{tool} is not installed on this machine.")));
         }
         let (mut items, warnings) = self.list(cancel)?;
         let cached = items.len();
@@ -204,7 +201,7 @@ impl ManagerAdapter for PackageCacheAdapter {
                 if !is_available(&answer) {
                     return Ok(ManagerDiscovery {
                         warnings,
-                        ..unavailable(self.id(), answer.capability)
+                        ..unavailable(answer.capability)
                     });
                 }
                 let installed: HashSet<String> = answer
@@ -244,7 +241,6 @@ impl ManagerAdapter for PackageCacheAdapter {
         };
         let nothing = cached == 0 && self.id() == ManagerAdapterId::Dnf;
         Ok(discovered(
-            self.id(),
             format!("{tool} is installed."),
             if nothing { vec![] } else { vec![cache] },
             warnings,

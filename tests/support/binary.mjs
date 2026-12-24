@@ -9,8 +9,17 @@ const profile = process.env.DISKTOP_REQUIRE_RELEASE_BENCHMARK === "1" ? "release
 export const BINARY = resolve(process.env.DISKTOP_BIN ?? `target/${profile}/disktop`);
 
 const created = [];
+function discard(path) {
+  try {
+    rmSync(path, { recursive: true, force: true });
+  } catch (error) {
+    if (error.code !== "EACCES") throw error;
+    spawnSync("chmod", ["-R", "u+rwX", "--", path]);
+    rmSync(path, { recursive: true, force: true });
+  }
+}
 process.on("exit", () => {
-  for (const path of created) rmSync(path, { recursive: true, force: true });
+  for (const path of created) discard(path);
 });
 
 export function temporaryDirectory(label = "home", parent = tmpdir()) {

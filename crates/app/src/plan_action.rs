@@ -882,10 +882,6 @@ mod tests {
             Ok(None)
         }
 
-        fn list(&self) -> Result<Vec<ActionPlan>> {
-            Ok(Vec::new())
-        }
-
         fn prune(&self, now: Timestamp) -> Result<usize> {
             self.pruned.lock().unwrap().push(now);
             Err(Error::Internal("the store is unreadable".into()))
@@ -1108,7 +1104,6 @@ mod tests {
             variables: BTreeMap::new(),
             user_id: 1000,
             now: now(),
-            stale_after_days: 90,
             app_image_roots: Vec::new(),
             artifact_directories: Vec::new(),
             large_log_bytes: 0,

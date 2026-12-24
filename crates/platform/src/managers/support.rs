@@ -3,8 +3,7 @@ use std::sync::Arc;
 
 use disktop_core::domain::actions::{VerificationCheck, VerificationKind, VerificationOutcome};
 use disktop_core::domain::managers::{
-    ManagerActionId, ManagerAdapterId, ManagerCount, ManagerItem, ManagerParameters,
-    ManagerPreview, ManagerScope,
+    ManagerActionId, ManagerCount, ManagerItem, ManagerParameters, ManagerPreview, ManagerScope,
 };
 use disktop_core::domain::models::{Bytes, Capability, CapabilityStatus, Warning};
 use disktop_core::ports::managers::{
@@ -40,22 +39,15 @@ pub(super) fn is_available(answer: &ToolOutput) -> bool {
     answer.capability.status == CapabilityStatus::Available
 }
 
-pub(super) fn missing(
-    adapter: ManagerAdapterId,
-    explanation: impl Into<String>,
-) -> ManagerDiscovery {
-    unavailable(
-        adapter,
-        Capability {
-            status: CapabilityStatus::MissingTool,
-            explanation: explanation.into(),
-        },
-    )
+pub(super) fn missing(explanation: impl Into<String>) -> ManagerDiscovery {
+    unavailable(Capability {
+        status: CapabilityStatus::MissingTool,
+        explanation: explanation.into(),
+    })
 }
 
-pub(super) fn unavailable(adapter: ManagerAdapterId, capability: Capability) -> ManagerDiscovery {
+pub(super) fn unavailable(capability: Capability) -> ManagerDiscovery {
     ManagerDiscovery {
-        adapter,
         capability,
         proposals: vec![],
         warnings: vec![],
@@ -63,13 +55,11 @@ pub(super) fn unavailable(adapter: ManagerAdapterId, capability: Capability) -> 
 }
 
 pub(super) fn discovered(
-    adapter: ManagerAdapterId,
     explanation: impl Into<String>,
     proposals: Vec<ManagerProposal>,
     warnings: Vec<Warning>,
 ) -> ManagerDiscovery {
     ManagerDiscovery {
-        adapter,
         capability: Capability {
             status: CapabilityStatus::Available,
             explanation: explanation.into(),

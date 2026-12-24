@@ -231,13 +231,8 @@ mod tests {
         }
     }
 
-    fn discovery(
-        adapter: ManagerAdapterId,
-        status: CapabilityStatus,
-        proposals: Vec<ManagerProposal>,
-    ) -> ManagerDiscovery {
+    fn discovery(status: CapabilityStatus, proposals: Vec<ManagerProposal>) -> ManagerDiscovery {
         ManagerDiscovery {
-            adapter,
             capability: Capability {
                 status,
                 explanation: "Join the docker group.".into(),
@@ -253,11 +248,7 @@ mod tests {
     }
 
     fn found(proposal: ManagerProposal) -> Finding {
-        let result = run(vec![discovery(
-            proposal.action.spec().adapter,
-            CapabilityStatus::Available,
-            vec![proposal],
-        )]);
+        let result = run(vec![discovery(CapabilityStatus::Available, vec![proposal])]);
         assert!(result.complete);
         result.findings.into_iter().next().unwrap()
     }
@@ -330,15 +321,12 @@ mod tests {
         use CapabilityStatus::{Available, MissingTool, PermissionDenied};
         let failed = ManagerDiscovery {
             warnings: vec![Warning::new("manager-failed", "snap broke")],
-            ..discovery(ManagerAdapterId::Snap, Available, vec![])
+            ..discovery(Available, vec![])
         };
         for (entry, code) in [
-            (
-                discovery(ManagerAdapterId::Docker, PermissionDenied, vec![]),
-                Some("manager-denied"),
-            ),
+            (discovery(PermissionDenied, vec![]), Some("manager-denied")),
             (failed, Some("manager-failed")),
-            (discovery(ManagerAdapterId::Snap, MissingTool, vec![]), None),
+            (discovery(MissingTool, vec![]), None),
         ] {
             let result = run(vec![entry]);
             assert_eq!(result.complete, code.is_none());

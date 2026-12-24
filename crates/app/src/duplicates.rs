@@ -65,7 +65,6 @@ impl DuplicateService {
             under_path: request.path.clone(),
             minimum_bytes: request.minimum_bytes,
             maximum_groups: request.maximum_groups,
-            maximum_files_per_group: None,
         };
         let reading = match self.port.groups(&query, cancel) {
             Err(Error::CapabilityUnavailable(capability)) => {
@@ -254,7 +253,6 @@ pub(crate) mod tests {
                 under_path: RawPath::from_utf8("/home/example"),
                 minimum_bytes: MIB,
                 maximum_groups: None,
-                maximum_files_per_group: None,
             }]
         );
     }

@@ -76,10 +76,6 @@ impl NotifySend {
 }
 
 impl NotificationPort for NotifySend {
-    fn id(&self) -> &str {
-        "notify-send"
-    }
-
     fn send(&self, title: &str, body: &str) -> NotificationOutcome {
         self.send_with(
             resolve_trusted_executable("notify-send").is_some(),

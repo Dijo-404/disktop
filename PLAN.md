@@ -91,21 +91,23 @@ disktop/
 ├── tests/                      black-box suites in JavaScript that drive the executable
 ├── scripts/                    release build, notices, fixtures, publish guard
 ├── docs/                       contracts, guides and decision records
-└── .github/workflows/          CI, publish, registry verification, GitHub mirror
+└── .github/workflows/          CI, publish, registry verification
 ~~~
 
 ### Dependency rule
 
 The crate graph is the layering. Cargo refuses a dependency that is not listed, so a crate
 cannot use a layer it does not depend on.
-The "must not" column is a review rule: Cargo cannot see a call to the standard library.
+Cargo cannot see a call to the standard library. `crates/core/tests/layering.rs` checks
+`core`, `app`, `providers` and `tui` for one; the rest of the "must not" column is a review
+rule.
 
 | Crate | Depends on | Must not |
 | --- | --- | --- |
 | `core` | nothing of ours | do I/O |
 | `app` | `core` | start a process or change a file; it goes through ports |
 | `storage` | `core` | write anything but Disktop's own files and a report somebody asked for |
-| `platform` | `core` | decide policy |
+| `platform` | `core`, `storage` | decide policy |
 | `providers` | `core` | start a process or change a file |
 | `engine` | `core` | run a manager command |
 | `tui` | `core`, `app` | start a process or change a file |

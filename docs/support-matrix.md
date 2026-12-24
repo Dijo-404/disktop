@@ -117,7 +117,7 @@ host results above remain evidence for those narrower behaviors.
 | `smartctl` | SMART health | Show unavailable or permission state. smartctl exits non-zero with an empty stderr when it cannot open a device, so the denial is read from its own JSON. |
 | apt/dnf/pacman, Snap, Flatpak | Package counts, sizes, managed cleanup | Disable only the affected adapter and show why. |
 | Docker/Podman | Container footprint and cleanup | Disable the affected manager action; never delete its storage directly. |
-| `btrfs`, `zfs` | Subvolume and snapshot listing | A machine without them is a machine without them, not an incomplete reading; a denial is reported and makes the result incomplete. |
+| `btrfs`, `zfs` | Subvolume and snapshot listing | A machine without them is a machine without them, not an incomplete reading. A ZFS denial is reported and makes the result incomplete. A Btrfs refusal is a warning only, because `btrfs` prints the same error on a filesystem that is not Btrfs. |
 | `notify-send`, systemd user instance | Opt-in desktop alert timer | CLI alert check remains usable; notification/timer capability is separate. |
 | `sudo` or `pkexec` | Reviewed privileged manager action | Refuse that action when scoped elevation cannot run. Disktop itself never runs as root for it. |
 

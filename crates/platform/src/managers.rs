@@ -110,13 +110,10 @@ fn unreadable(adapter: ManagerAdapterId, error: &Error) -> ManagerDiscovery {
     };
     ManagerDiscovery {
         warnings,
-        ..support::unavailable(
-            adapter,
-            Capability {
-                status,
-                explanation,
-            },
-        )
+        ..support::unavailable(Capability {
+            status,
+            explanation,
+        })
     }
 }
 

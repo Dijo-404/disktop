@@ -582,7 +582,6 @@ pub(crate) mod tests {
 
     fn snapshot() -> SnapshotSummary {
         SnapshotSummary {
-            version: 1,
             id: "s".into(),
             scan_id: "s".into(),
             scanned_at: Timestamp::from_millis(NOW.millis() - 7_200_000).to_iso(),

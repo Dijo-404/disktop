@@ -127,7 +127,6 @@ fn answer(request: &ExploreRequest) -> Result<ExploreOutcome> {
 
 fn snapshot(id: &str, scanned_at: &str, bytes: u64) -> SnapshotSummary {
     SnapshotSummary {
-        version: 1,
         id: id.into(),
         scan_id: format!("scan-{id}"),
         scanned_at: scanned_at.into(),

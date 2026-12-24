@@ -47,10 +47,6 @@ pub enum RuleMatch {
 
 type Checked<T> = std::result::Result<T, String>;
 
-pub fn validate_rule(input: &Value) -> Result<CleanupRule> {
-    read_rule(input).map_err(Error::Invalid)
-}
-
 pub fn validate_rules(blocks: &[Value]) -> Result<Vec<CleanupRule>> {
     let mut rules: Vec<CleanupRule> = Vec::new();
     for (index, block) in blocks.iter().enumerate() {
@@ -444,6 +440,10 @@ mod tests {
             block[key] = value.clone();
         }
         block
+    }
+
+    fn validate_rule(input: &Value) -> Result<CleanupRule> {
+        read_rule(input).map_err(Error::Invalid)
     }
 
     fn rule(changes: Value) -> CleanupRule {

@@ -80,7 +80,7 @@ impl ManagerAdapter for SnapAdapter {
     fn discover(&self, cancel: &CancelToken) -> Result<ManagerDiscovery> {
         let revisions = match self.revisions(cancel)? {
             Ok(revisions) => revisions,
-            Err(capability) => return Ok(unavailable(self.id(), capability)),
+            Err(capability) => return Ok(unavailable(capability)),
         };
         let mut items = vec![];
         for id in revisions.disabled {
@@ -122,12 +122,7 @@ impl ManagerAdapter for SnapAdapter {
             items,
             ..proposal(ManagerActionId::SnapRemoveDisabled, "Disabled snap revisions")
         };
-        Ok(discovered(
-            self.id(),
-            "snap answered.",
-            vec![disabled],
-            warnings,
-        ))
+        Ok(discovered("snap answered.", vec![disabled], warnings))
     }
 
     fn preview(

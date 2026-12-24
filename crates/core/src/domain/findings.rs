@@ -81,18 +81,6 @@ pub struct CategoryTotal {
     pub nested: usize,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DroppedFinding {
-    pub id: String,
-    pub superseded_by: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct DeduplicatedFindings {
-    pub kept: Vec<Finding>,
-    pub dropped: Vec<DroppedFinding>,
-}
-
 pub fn finding_size(
     bytes: Option<Bytes>,
     basis: SizeBasis,
@@ -119,46 +107,36 @@ pub fn finding_size(
     }
 }
 
-pub fn deduplicate_findings(findings: &[Finding]) -> DeduplicatedFindings {
+pub fn deduplicate_findings(findings: &[Finding]) -> Vec<Finding> {
     let mut ordered: Vec<&Finding> = findings.iter().collect();
     ordered.sort_by_key(|finding| breadth(finding));
 
     let mut kept: Vec<(&Finding, Vec<&str>)> = Vec::new();
-    let mut dropped = Vec::new();
     for candidate in ordered {
-        let superseded_by = if kept.iter().any(|(survivor, _)| survivor.id == candidate.id) {
-            candidate.id.clone()
-        } else if let Some((survivor, absorbed)) = kept
+        if kept.iter().any(|(survivor, _)| survivor.id == candidate.id) {
+            continue;
+        }
+        if let Some((_, absorbed)) = kept
             .iter_mut()
             .find(|(survivor, _)| covers(survivor, candidate))
         {
             absorbed.push(&candidate.id);
-            survivor.id.clone()
         } else {
             kept.push((candidate, Vec::new()));
-            continue;
-        };
-        dropped.push(DroppedFinding {
-            id: candidate.id.clone(),
-            superseded_by,
-        });
+        }
     }
 
-    DeduplicatedFindings {
-        kept: kept
-            .into_iter()
-            .map(|(survivor, absorbed)| {
-                let mut finding = survivor.clone();
-                if !absorbed.is_empty() {
-                    finding
-                        .evidence
-                        .push(format!("Also covers {}.", absorbed.join(", ")));
-                }
+    kept.into_iter()
+        .map(|(survivor, absorbed)| {
+            let mut finding = survivor.clone();
+            if !absorbed.is_empty() {
                 finding
-            })
-            .collect(),
-        dropped,
-    }
+                    .evidence
+                    .push(format!("Also covers {}.", absorbed.join(", ")));
+            }
+            finding
+        })
+        .collect()
 }
 
 pub fn order_findings(findings: &[Finding]) -> Vec<Finding> {
@@ -320,13 +298,6 @@ mod tests {
         findings.iter().map(|finding| finding.id.as_str()).collect()
     }
 
-    fn dropped(id: &str, by: &str) -> DroppedFinding {
-        DroppedFinding {
-            id: id.into(),
-            superseded_by: by.into(),
-        }
-    }
-
     fn total(findings: usize, bytes: Bytes, unmeasured: usize, nested: usize) -> CategoryTotal {
         CategoryTotal {
             category: FindingCategory::LanguageCache,
@@ -360,15 +331,8 @@ mod tests {
             finding("cache.electron:slack", &["/h/.cache/slack"], None),
             finding("cache.language:pip", &["/h/.cache"], None),
         ]);
-        assert_eq!(ids(&result.kept), ["cache.language:pip"]);
-        assert_eq!(
-            result.kept[0].evidence,
-            ["Also covers cache.electron:slack."]
-        );
-        assert_eq!(
-            result.dropped,
-            [dropped("cache.electron:slack", "cache.language:pip")]
-        );
+        assert_eq!(ids(&result), ["cache.language:pip"]);
+        assert_eq!(result[0].evidence, ["Also covers cache.electron:slack."]);
     }
 
     #[test]
@@ -377,8 +341,7 @@ mod tests {
             finding("dev.conda:root", &["/h/conda"], None),
             finding("dev.conda:pkgs", &["/h/conda/pkgs"], None),
         ]);
-        assert_eq!(ids(&result.kept), ["dev.conda:root", "dev.conda:pkgs"]);
-        assert!(result.dropped.is_empty());
+        assert_eq!(ids(&result), ["dev.conda:root", "dev.conda:pkgs"]);
     }
 
     #[test]
@@ -387,17 +350,13 @@ mod tests {
         repeated.provider_id = "cache.other".into();
         let result =
             deduplicate_findings(&[finding("cache.ai:ollama", &["/h/.ollama"], None), repeated]);
-        assert_eq!(result.kept.len(), 1);
-        assert_eq!(
-            result.dropped,
-            [dropped("cache.ai:ollama", "cache.ai:ollama")]
-        );
+        assert_eq!(result.len(), 1);
 
         let result = deduplicate_findings(&[
             finding("cache.language:all", &["/"], None),
             finding("apps.installed:flatpak", &[], Some(2048)),
         ]);
-        assert_eq!(result.kept.len(), 2);
+        assert_eq!(result.len(), 2);
     }
 
     #[test]
@@ -407,9 +366,8 @@ mod tests {
             finding("rules:models", &["/h/.cache/huggingface/old"], Some(4)),
             finding("rules:whole", &["/h/.cache/huggingface"], Some(9)),
         ]);
-        assert_eq!(result.kept.len(), 3);
-        assert!(result.dropped.is_empty());
-        assert_eq!(category_totals(&result.kept), [total(3, 9, 0, 2)]);
+        assert_eq!(result.len(), 3);
+        assert_eq!(category_totals(&result), [total(3, 9, 0, 2)]);
     }
 
     #[test]

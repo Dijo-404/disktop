@@ -1,8 +1,5 @@
-# JavaScript test dependencies and output
+# JavaScript test dependencies
 /node_modules
-/coverage/
-/test-results/
-/playwright-report/
 
 # Rust output. Keep Cargo.lock tracked for the executable.
 /target/
@@ -11,12 +8,7 @@
 /vendor/bin/*
 !/vendor/bin/README.md
 
-# Local scan data, reports, package archives, and demo recordings
-/.cache/
-/.tmp/
-/tmp/
-/reports-generated/
-/recordings/
+# Package archives and the local video workspace
 /videos/
 /*.tgz
 /*.tar.gz
@@ -30,9 +22,6 @@
 
 # Tool logs and editor files
 npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
 .DS_Store
 .idea/
 .vscode/

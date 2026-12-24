@@ -10,7 +10,6 @@ pub struct ScanSettings {
     pub cross_filesystems: bool,
     pub accounting: Accounting,
     pub excludes: Vec<RawPath>,
-    pub throttle_bytes_per_second: Option<u64>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -77,9 +76,7 @@ impl ScanService {
                 .unwrap_or(settings.cross_filesystems),
             excludes: applicable_excludes(&settings.excludes, roots),
             accounting: overrides.accounting.unwrap_or(settings.accounting),
-            throttle_bytes_per_second: overrides
-                .throttle_bytes_per_second
-                .or(settings.throttle_bytes_per_second),
+            throttle_bytes_per_second: overrides.throttle_bytes_per_second,
             max_depth: overrides.max_depth,
             admin: overrides.admin,
         };
@@ -99,7 +96,6 @@ impl ScanService {
                     inaccessible_directories,
                     current_path,
                 }),
-                ScanEvent::Warning(_) => {}
                 ScanEvent::Complete {
                     scan_id,
                     accounting,
@@ -224,7 +220,6 @@ mod tests {
             cross_filesystems: false,
             accounting: Accounting::Allocated,
             excludes: paths(&["/proc", "/run"]),
-            throttle_bytes_per_second: Some(7),
         };
         let mut seen = Vec::new();
         let outcome = ScanService::new(scanner.clone(), settings).run(
@@ -249,6 +244,7 @@ mod tests {
         ];
         let overrides = ScanOverrides {
             cross_filesystems: Some(true),
+            throttle_bytes_per_second: Some(7),
             max_depth: Some(6),
             admin: true,
             ..ScanOverrides::default()

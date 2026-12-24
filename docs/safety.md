@@ -131,9 +131,9 @@ The identity comparison is the device, inode, type, size, and modification time.
 kernel's mount id travels with them as context and is not compared.
 
 A path whose bytes are not valid UTF-8 cannot be named as a command-line argument,
-because process arguments are UTF-8. Such a path is still discovered, indexed,
-planned from a finding, moved, and restored byte for byte; only typing it directly
-into `--path` is impossible.
+because Disktop refuses an argument that is not UTF-8. Such a path is still discovered,
+indexed, planned from a finding, moved, and restored byte for byte; only typing it
+directly into `--path` is impossible.
 
 ## Trash and irreversible actions
 

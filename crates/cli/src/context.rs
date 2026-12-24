@@ -16,7 +16,6 @@ use disktop_core::domain::time::Timestamp;
 use disktop_core::ports::actions::JournalPage;
 use disktop_core::ports::admin::AdminAccess;
 use disktop_core::ports::notifications::NotificationOutcome;
-use disktop_core::ports::scan::Accounting;
 use disktop_core::ports::snapshots::RetentionLimits;
 use disktop_core::{CancelToken, Result};
 
@@ -36,8 +35,6 @@ pub struct AlertNotifications {
 
 #[derive(Clone, Debug)]
 pub struct ScanDefaults {
-    pub accounting: Accounting,
-    pub cross_filesystems: bool,
     pub excludes: Vec<RawPath>,
     pub retention: RetentionLimits,
     pub ask_administrator: bool,

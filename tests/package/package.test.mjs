@@ -11,7 +11,7 @@ import { after, before, test } from "node:test";
 import { inspectElf, targetMismatches } from "../../scripts/elf.mjs";
 import { engineHello } from "../../scripts/engine-hello.mjs";
 import { RELEASE_TARGETS, binaryName, hostTarget } from "../../scripts/release-targets.mjs";
-import { readTarball } from "../../scripts/tarball.mjs";
+import { readTarball } from "../support/tarball.mjs";
 import { compileBundle } from "../support/schemas.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));

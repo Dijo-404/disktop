@@ -171,7 +171,6 @@ mod tests {
             owner_id,
             entries,
             allocated_bytes,
-            apparent_bytes: allocated_bytes,
         };
         let mut owners = OwnerUsageReading {
             owners: vec![

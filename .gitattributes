@@ -1,18 +1,1 @@
-* text=auto
-*.md text eol=lf
-*.json text eol=lf
-*.jsonl text eol=lf
-*.toml text eol=lf
-*.rs text eol=lf
-*.js text eol=lf
-*.sh text eol=lf
-*.yml text eol=lf
-*.yaml text eol=lf
-*.gif binary
-*.png binary
-*.jpg binary
-*.jpeg binary
-*.webp binary
-*.sqlite binary
-*.db binary
-*.tgz binary
+* text=auto eol=lf

@@ -89,8 +89,9 @@ Disktop asks for your `sudo` password so that they are counted too.
 - The part that runs through `sudo` gives up root before it reads anything. It keeps one
   right: reading any file or directory. It still cannot write or delete anything that you
   could not.
-- Press Esc to scan without it. The result says what was left out. Press `A` later to
-  include it.
+- To scan without it, press Esc in the terminal interface, or press Enter alone at the
+  `disktop scan` prompt. The result says what was left out. In the terminal interface, press
+  `A` later to include it.
 - `disktop scan --sudo` requires administrator access. `disktop scan --no-sudo` never asks.
 - Scripts are never asked. To turn the question off everywhere, set
   `administrator = "never"` under `[scan]` in the configuration.

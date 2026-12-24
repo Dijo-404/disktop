@@ -258,14 +258,11 @@ impl ManagerAdapter for KernelAdapter {
         check(cancel)?;
         let family = match self.family() {
             Ok(family) => family,
-            Err(explanation) => return Ok(missing(self.id(), explanation)),
+            Err(explanation) => return Ok(missing(explanation)),
         };
         let tools = &*self.ports.tools;
         let Some(packages) = family.list(tools, cancel)? else {
-            return Ok(missing(
-                self.id(),
-                "The package database could not be read.",
-            ));
+            return Ok(missing("The package database could not be read."));
         };
         let running = (self.ports.running_release)();
         let accepts = family.action().spec().item_pattern;
@@ -279,7 +276,6 @@ impl ManagerAdapter for KernelAdapter {
             .collect();
         if items.is_empty() {
             return Ok(discovered(
-                self.id(),
                 "Only the running and the newest kernel are installed.",
                 vec![],
                 vec![],
@@ -316,7 +312,6 @@ impl ManagerAdapter for KernelAdapter {
             ..proposal(family.action(), "Old kernels")
         };
         Ok(discovered(
-            self.id(),
             "The package database was read.",
             vec![old],
             vec![],

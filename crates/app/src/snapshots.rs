@@ -7,8 +7,7 @@ use disktop_core::ports::scan::{
     Accounting, EntryFilter, EntryQuery, EntrySort, FileIndexPort, SortOrder,
 };
 use disktop_core::ports::snapshots::{
-    DirectorySummary, RetentionLimits, SNAPSHOT_VERSION, SnapshotScope, SnapshotStore,
-    SnapshotSummary,
+    DirectorySummary, RetentionLimits, SnapshotScope, SnapshotStore, SnapshotSummary,
 };
 use disktop_core::{CancelToken, Result};
 
@@ -79,7 +78,6 @@ impl SnapshotService {
             .skip(scan_id.chars().count().saturating_sub(8))
             .collect();
         let snapshot = SnapshotSummary {
-            version: SNAPSHOT_VERSION,
             id: format!("snap-{}-{suffix}", scanned_at.replace([':', '.'], "-")),
             scan_id: scan_id.clone(),
             scanned_at,
@@ -396,7 +394,6 @@ mod tests {
 
     fn snapshot(id: &str, scope: SnapshotScope, directories: &[(&str, u64)]) -> SnapshotSummary {
         SnapshotSummary {
-            version: 1,
             id: id.into(),
             scan_id: format!("scan-{id}"),
             scanned_at: "2026-09-01T00:00:00.000Z".into(),

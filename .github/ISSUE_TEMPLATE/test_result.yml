@@ -24,6 +24,7 @@ body:
       label: Check area
       options:
         - SMART hardware health
+        - Administrator scan (2.0.0)
         - ZFS snapshot discovery
         - WSL Windows mounts and scan opt-in
         - Manager cleanup
@@ -42,7 +43,7 @@ body:
     id: environment
     attributes:
       label: Test environment
-      description: Include distribution, kernel, architecture, libc, node --version, relevant manager/tool versions and filesystem or mount type. Add WSL version, hardware model or terminal details where relevant; omit serial numbers, private hostnames and paths.
+      description: Include distribution, kernel, architecture, libc, node --version for 1.0.0, relevant manager/tool versions and filesystem or mount type. Add WSL version, hardware model or terminal details where relevant; omit serial numbers, private hostnames and paths.
     validations:
       required: true
   - type: textarea

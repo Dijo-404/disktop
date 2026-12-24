@@ -53,11 +53,11 @@ nor replace its artifact. See [the publication record and verification procedure
 
 GitHub's npm registry accepts only owner-scoped names, so `disktop@1.0.0` is mirrored
 there as `@dijo-404/disktop@1.0.0` by
-[`mirror-github-packages.yml`](../.github/workflows/mirror-github-packages.yml). The
+[`mirror-github-packages.yml`](https://github.com/Dijo-404/disktop/blob/e67dc90c4206f15639092b1a33bd2deeaa15f925/.github/workflows/mirror-github-packages.yml). The
 mirror is neither a rebuild nor a new release. The workflow downloads the published
 tarball, requires the audited SHA-256 above and the registry's SHA-512, and changes
 only the `name` line of its `package.json`.
-[`scripts/mirror-github-package.mjs`](../scripts/mirror-github-package.mjs) refuses the
+[`scripts/mirror-github-package.mjs`](https://github.com/Dijo-404/disktop/blob/e67dc90c4206f15639092b1a33bd2deeaa15f925/scripts/mirror-github-package.mjs) refuses the
 result unless every other entry keeps its bytes and mode. The workflow then installs
 that file into a clean prefix and scans with its packaged helper. Only after these
 checks does the protected `npm-publish` job attest the file and publish it with the

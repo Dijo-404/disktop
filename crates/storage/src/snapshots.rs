@@ -169,7 +169,6 @@ fn decode_snapshot(document: &Value) -> Option<SnapshotSummary> {
     let completeness = document.get("completeness")?;
     let boolean = |value: Option<&Value>| value?.as_bool();
     Some(SnapshotSummary {
-        version: SNAPSHOT_VERSION,
         id: text(document.get("id"))?,
         scan_id: text(document.get("scanId"))?,
         scanned_at: text(document.get("scannedAt"))?,

@@ -33,8 +33,8 @@ body:
     id: environment
     attributes:
       label: Linux environment
-      description: Include distribution, kernel, architecture, libc, node --version, and relevant tool versions. Add filesystem or mount type, WSL version, and terminal details where relevant. Omit private hostnames and paths.
-      placeholder: "Distribution, kernel, architecture/libc, Node, manager/tool versions, filesystem, WSL or terminal details"
+      description: Include distribution, kernel, architecture, libc, node --version for 1.0.0, and relevant tool versions. Add filesystem or mount type, WSL version, and terminal details where relevant. Omit private hostnames and paths.
+      placeholder: "Distribution, kernel, architecture/libc, Node for 1.0.0, manager/tool versions, filesystem, WSL or terminal details"
     validations:
       required: true
   - type: textarea

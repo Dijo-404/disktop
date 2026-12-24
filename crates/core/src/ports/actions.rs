@@ -121,6 +121,5 @@ pub trait ActionJournalPort: Send + Sync {
 pub trait PlanStore: Send + Sync {
     fn save(&self, plan: &ActionPlan) -> Result<()>;
     fn get(&self, id: &str) -> Result<Option<ActionPlan>>;
-    fn list(&self) -> Result<Vec<ActionPlan>>;
     fn prune(&self, now: Timestamp) -> Result<usize>;
 }

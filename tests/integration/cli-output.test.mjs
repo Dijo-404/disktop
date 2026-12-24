@@ -1,21 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { disktop as run, temporaryDirectory, validated } from "../support/binary.mjs";
+import { disktop as run, envelope as envelopeFrom, temporaryDirectory } from "../support/binary.mjs";
 
 const home = temporaryDirectory();
 const disktop = (args) => run(home, args);
 
-function envelopeFrom(result) {
-  assert.notEqual(result.stdout.trim(), "", `no stdout; stderr was: ${result.stderr}`);
-  return JSON.parse(result.stdout);
-}
-
-const validate = (schema, document) => validated(document, schema);
-
 test("disktop --json describes this machine and validates against the dashboard schema", () => {
   const result = disktop(["--json"]);
-  const envelope = envelopeFrom(result);
-  validate("dashboard", envelope);
+  const envelope = envelopeFrom(result, "dashboard");
 
   assert.equal(envelope.command, "dashboard");
   assert.ok([0, 3].includes(result.status), `unexpected exit ${result.status}`);
@@ -26,8 +18,7 @@ test("disktop --json describes this machine and validates against the dashboard 
 
 test("disktop devices --json validates and counts each physical disk once", () => {
   const result = disktop(["devices", "--json"]);
-  const envelope = envelopeFrom(result);
-  validate("devices", envelope);
+  const envelope = envelopeFrom(result, "devices");
 
   const ids = envelope.data.devices.map((device) => device.id);
   assert.equal(new Set(ids).size, ids.length, "a device was reported more than once");
@@ -38,7 +29,7 @@ test("disktop devices --json validates and counts each physical disk once", () =
 });
 
 test("every filesystem reports a mount point as bytes as well as display text", () => {
-  const envelope = envelopeFrom(disktop(["devices", "--json"]));
+  const envelope = envelopeFrom(disktop(["devices", "--json"]), "devices");
   for (const filesystem of envelope.data.filesystems) {
     assert.ok(filesystem.mounts.length > 0);
     for (const mount of filesystem.mounts) {
@@ -50,21 +41,19 @@ test("every filesystem reports a mount point as bytes as well as display text", 
 });
 
 test("a filesystem is never listed twice under one identity", () => {
-  const envelope = envelopeFrom(disktop(["devices", "--json"]));
+  const envelope = envelopeFrom(disktop(["devices", "--json"]), "devices");
   const ids = envelope.data.filesystems.map((filesystem) => filesystem.id);
   assert.equal(new Set(ids).size, ids.length);
 });
 
 test("alerts check validates and reports 0, 1, or 3 and nothing else", () => {
   const result = disktop(["alerts", "check", "--threshold", "90", "--json"]);
-  const envelope = envelopeFrom(result);
-  validate("alerts", envelope);
+  const envelope = envelopeFrom(result, "alerts");
   assert.ok([0, 1, 3].includes(result.status), `unexpected exit ${result.status}`);
   assert.equal(result.status, envelope.exitCode);
 
   const certain = disktop(["alerts", "check", "--threshold", "0", "--json"]);
-  const certainEnvelope = envelopeFrom(certain);
-  validate("alerts", certainEnvelope);
+  const certainEnvelope = envelopeFrom(certain, "alerts");
   if (certainEnvelope.status === "complete") {
     assert.equal(certain.status, 1);
     assert.ok(certainEnvelope.data.alerts.length > 0);
@@ -81,8 +70,7 @@ test("structured output goes to stdout and diagnostics stay on stderr", () => {
 
 test("disktop clean lists detectors on this host and applies nothing", () => {
   const result = disktop(["clean", "--no-sizes", "--json"]);
-  const envelope = envelopeFrom(result);
-  validate("clean", envelope);
+  const envelope = envelopeFrom(result, "clean");
 
   assert.equal(envelope.command, "clean");
   assert.ok([0, 3].includes(result.status), `unexpected exit ${result.status}`);
@@ -96,9 +84,8 @@ test("disktop clean lists detectors on this host and applies nothing", () => {
 
 test("disktop history reads the journal and validates against its schema", () => {
   const result = disktop(["history", "--json"]);
-  const envelope = envelopeFrom(result);
+  const envelope = envelopeFrom(result, "history");
 
   assert.equal(result.status, 0);
-  validate("history", envelope);
   assert.ok(Array.isArray(envelope.data.records));
 });

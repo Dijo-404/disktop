@@ -54,7 +54,7 @@ impl ManagerAdapter for JournaldAdapter {
     fn discover(&self, cancel: &CancelToken) -> Result<ManagerDiscovery> {
         let used = match self.usage(cancel)? {
             Ok(used) => used,
-            Err(capability) => return Ok(unavailable(self.id(), capability)),
+            Err(capability) => return Ok(unavailable(capability)),
         };
         let keep = self.keep_bytes;
         let estimate = used.map(|used| used.saturating_sub(keep));
@@ -80,12 +80,7 @@ impl ManagerAdapter for JournaldAdapter {
                 "Archived systemd journal files",
             )
         };
-        Ok(discovered(
-            self.id(),
-            "journalctl answered.",
-            vec![vacuum],
-            vec![],
-        ))
+        Ok(discovered("journalctl answered.", vec![vacuum], vec![]))
     }
 
     fn preview(

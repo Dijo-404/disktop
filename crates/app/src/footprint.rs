@@ -118,7 +118,7 @@ impl FootprintService {
         }
 
         found.retain(|finding| wants(&finding.category));
-        let mut findings = deduplicate_findings(&found).kept;
+        let mut findings = deduplicate_findings(&found);
         let mut measured = false;
         if request.measure_sizes {
             let measurement = measure(&mut findings, self.footprints.as_ref(), cancel)?;
@@ -572,7 +572,6 @@ mod tests {
                 variables: BTreeMap::new(),
                 user_id: 1000,
                 now: Timestamp::from_millis(0),
-                stale_after_days: 183,
                 app_image_roots: vec![],
                 artifact_directories: vec![],
                 large_log_bytes: 134_217_728,

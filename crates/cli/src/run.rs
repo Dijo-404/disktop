@@ -77,6 +77,7 @@ fn bootstrap(
     }
 }
 
+#[cfg(test)]
 pub fn run_cli(args: &[String], context: &CliContext) -> Result<i32> {
     match answer_from_command_table(args, &*context.output, &context.version, context.now()) {
         Answer::Exit(status) => Ok(status),

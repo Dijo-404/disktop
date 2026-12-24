@@ -74,17 +74,17 @@ Create destructive test trees under isolated temporary directories. Never aim cl
 
 `node tests/support/managers-disposable.mjs apt` runs the real privileged
 package-cache gate in a disposable Ubuntu/Fedora/Arch container. It mounts the repository
-read-only, uses a static build of Disktop, certifies a fixture-only cache
-and grants the ordinary account sudo for the one fixed command. It verifies the reviewed
+and the executable (`DISKTOP_BIN`, or `target/debug/disktop`) read-only, certifies a
+fixture-only cache and grants the ordinary account sudo for the one fixed command. It verifies the reviewed
 plan, durable journal, live removal and unchanged package database/sentinel. Docker is
 required. Never enable `DISKTOP_TEST_REAL_MANAGER` directly on a host; the integration
 test refuses that environment. CI and publication require all three enabled gates;
 wrapper interrupt/cleanup tests use a non-mutating Docker fixture.
 Run the same command with `dnf` and `pacman` in place of `apt` for the other managers.
 
-Keep read-only fixtures independent of host state too. Swap-provider tests restrict
-path facts to their temporary tree so `/swapfile` on a runner cannot become a fixture
-finding. The terminal scan-interruption test uses a temporary tree and `--throttle 1`
+Keep read-only fixtures independent of host state too. The swap detector's
+unit tests answer path questions from an in-memory tree, so `/swapfile` on a runner cannot
+become a fixture finding. The terminal scan-interruption test uses a temporary tree and `--throttle 1`
 to keep the real engine running until Ctrl+C arrives, including release builds in
 minimal containers where `/usr` can be scanned before the key is sent.
 Live inventory tests allow documented warnings about unreadable mounts while still
@@ -203,16 +203,14 @@ Publication records are maintained in repository documentation after release.
 They do not modify the tagged source or published package. Keep every deferred
 environment unvalidated until a tester supplies the evidence described in the guide.
 
-### Mirror 1.0.0 to GitHub Packages
+### The GitHub Packages mirror of 1.0.0
 
-**`@dijo-404/disktop@1.0.0` is already published and public. Do not dispatch the
-mirror again, delete it or republish it.** It is the npm tarball with only its
-package name changed. `mirror-github-packages.yml` published it in
-[run 42503754817](https://github.com/Dijo-404/disktop/actions/runs/42503754817).
-The [release record](docs/release-readiness.md#github-packages-mirror) lists what was
-checked and the attestation. Pull requests that touch the workflow or its scripts
-still run its read-only `prepare` job. A dispatch would stop at the protected
-`npm-publish` approval, and GitHub Packages refuses a version that already exists.
+**`@dijo-404/disktop@1.0.0` is already published and public. Do not delete it or
+republish it.** It is the npm tarball with only its package name changed. It was published
+once, in [run 42503754817](https://github.com/Dijo-404/disktop/actions/runs/42503754817).
+The workflow and script that did it are no longer in the repository. The
+[release record](docs/release-readiness.md#github-packages-mirror) links them and lists
+what was checked and the attestation.
 
 Installing needs a token even for a public package: a personal access token
 (classic) with `read:packages`, entered as the password here:
