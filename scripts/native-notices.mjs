@@ -99,6 +99,10 @@ async function noticeFiles(entry) {
     if (entry.license.includes("Unicode-3.0")) selected.push(...names.filter((name) => /^LICENSE[-.]UNICODE$/i.test(name)));
   } else if (["Apache-2.0", "BSD-3-Clause", "Zlib"].includes(entry.license)) {
     selected = names.filter((name) => name === "LICENSE");
+  } else if (entry.license === "BSD-3-Clause AND BSD-2-Clause") {
+    selected = ["LICENSE.BSD-2-Clause", "LICENSE.BSD-3-Clause"].filter((name) => names.includes(name));
+    if (selected.length !== 2) throw new Error(`Missing full licence text for ${entry.name} ${entry.version}.`);
+    selected.push(...names.filter((name) => name === "LICENSE"));
   } else if (entry.license === "Apache-2.0 OR BSL-1.0") {
     selected = names.filter((name) => name === "LICENSE-BOOST");
   } else {
