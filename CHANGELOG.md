@@ -53,6 +53,8 @@ Open gates are in [PLAN.md](https://github.com/Dijo-404/disktop/blob/main/PLAN.m
 
 - `disktop scan` warns when `config.toml` has an error and was not applied.
 - `disktop history` no longer offers to undo what was already put back.
+- A file or directory the disk fails to read is no longer counted as a directory without
+  access. It has its own warning, `unreadable-entry`, and the interface names the disk.
 - A directory you can list but not enter is reported as unreadable, not as changed.
 - A scan whose starting directory cannot be opened now shows that directory as unknown.
 - A link whose target cannot be checked is no longer reported as broken.

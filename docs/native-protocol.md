@@ -201,9 +201,12 @@ A directory that can be listed but not searched (mode `0444`) is `permission`, n
 `changed`. A symlink is `broken` only when its target is known not to resolve. One whose
 target cannot be checked is not called broken.
 
-Warning codes a scan emits are `inaccessible-directory`, `changed-during-scan`,
-`crossed-filesystem-skipped`, `symlink-not-followed`, `depth-limit-reached`,
-`snapshot-not-counted`, `cancelled` and `warnings-truncated`. At most 256 are listed;
+Warning codes a scan emits are `inaccessible-directory`, `unreadable-entry`,
+`changed-during-scan`, `crossed-filesystem-skipped`, `symlink-not-followed`,
+`depth-limit-reached`, `snapshot-not-counted`, `cancelled` and `warnings-truncated`.
+`inaccessible-directory` is a refused permission or a scan root that could not be opened,
+and `inaccessibleDirectories` counts them. `unreadable-entry` is a file or directory that
+the filesystem failed to read, such as a damaged one; administrator access does not help. At most 256 are listed;
 `warnings-truncated` counts the rest by code. A result with `complete: false` always
 carries a warning that says what is missing. The CLI adds `scan-not-administrator` itself
 when a scan wanted administrator access and ran without it; the engine never sends that

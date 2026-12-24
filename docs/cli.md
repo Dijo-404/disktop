@@ -125,7 +125,9 @@ A directory the scan did not enter has no size of its own. The text output shows
 
 `notEntered` is absent for a directory that was entered, and in scans stored before `2.0.0`.
 
-A scan of a tree with many unreadable directories reports every one of them in `inaccessibleDirectories`. It lists at most 256 warnings and then adds one `warnings-truncated` warning per code with the number left out. The list is bounded so that the output, the index and every stored snapshot do not grow with the filesystem.
+A directory that refused permission, or a scan root that could not be opened, is counted in `inaccessibleDirectories` and carries the warning `inaccessible-directory`. A file or directory that the filesystem itself failed to read, for example on a damaged disk, carries `unreadable-entry` instead: administrator access does not help, and its size is not in the totals. Both make the scan incomplete.
+
+A scan of a tree with many such places counts every refused directory. It lists at most 256 warnings and then adds one `warnings-truncated` warning per code with the number left out. The list is bounded so that the output, the index and every stored snapshot do not grow with the filesystem.
 
 ### Comparing two scans
 

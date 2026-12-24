@@ -218,6 +218,7 @@
       "type": "string",
       "enum": [
         "inaccessible-directory",
+        "unreadable-entry",
         "excluded-mount",
         "nested-mount",
         "crossed-filesystem-skipped",
