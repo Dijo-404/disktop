@@ -1,4 +1,5 @@
 use disktop_app::duplicates::DecidedGroup;
+use disktop_app::scan::unreadable_entries;
 use disktop_core::domain::duplicates::{DuplicateFile, KeepDecision};
 use disktop_core::domain::models::{EntryKind, IndexedEntry, NotEntered};
 use disktop_core::domain::paths::{RawPath, is_within};
@@ -1054,13 +1055,17 @@ fn status(
         return (notice(Role::Warn, &text, theme), Some("A"));
     }
     if !completeness.complete {
-        let text = match completeness.warnings.first() {
-            _ if blocked > 0 => format!(
+        let text = if blocked > 0 {
+            format!(
                 "{} could not be read, even as administrator.",
                 plural(blocked, "directory", "directories")
-            ),
-            Some(warning) => warning.message.clone(),
-            None => "Some of this could not be read, so sizes may be too small.".into(),
+            )
+        } else if let Some(text) = unreadable_entries(completeness, &snapshot.scope.roots) {
+            text
+        } else if let Some(warning) = completeness.warnings.first() {
+            warning.message.clone()
+        } else {
+            "Some of this could not be read, so sizes may be too small.".into()
         };
         return (notice(Role::Warn, &text, theme), None);
     }

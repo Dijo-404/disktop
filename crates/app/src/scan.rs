@@ -148,9 +148,43 @@ pub fn ordered_warnings(completeness: &ScanCompleteness) -> Vec<Warning> {
     warnings.sort_by_key(|warning| match warning.code.as_str() {
         "cancelled" => 0,
         "inaccessible-directory" => 1,
-        _ => 2,
+        "unreadable-entry" => 2,
+        _ => 3,
     });
     warnings
+}
+
+pub fn unreadable_entries(completeness: &ScanCompleteness, roots: &[RawPath]) -> Option<String> {
+    let entries: Vec<_> = completeness
+        .warnings
+        .iter()
+        .filter(|warning| warning.code == "unreadable-entry")
+        .collect();
+    if entries.is_empty() {
+        return None;
+    }
+    let below = |root: &&RawPath| {
+        entries.iter().all(|entry| {
+            let path = entry.path.as_ref();
+            path.is_some_and(|path| is_within(root.bytes(), path.bytes()))
+        })
+    };
+    let place = roots
+        .iter()
+        .filter(below)
+        .max_by_key(|root| root.bytes().len())
+        .and_then(|root| root.display().rsplit('/').next().map(str::to_owned))
+        .filter(|name| !name.is_empty())
+        .map_or_else(String::new, |name| format!(" on {name}"));
+    let more = completeness.warnings.iter().any(|warning| {
+        warning.code == "warnings-truncated" && warning.message.contains("'unreadable-entry'")
+    });
+    Some(format!(
+        "{}{} item{}{place} could not be read: the disk reported an error.",
+        if more { "At least " } else { "" },
+        entries.len(),
+        if entries.len() == 1 { "" } else { "s" },
+    ))
 }
 
 #[cfg(test)]
@@ -317,10 +351,52 @@ mod tests {
     }
 
     #[test]
+    fn unreadable_entries_are_counted_and_placed_on_the_disk_that_holds_them_all() {
+        let roots = paths(&["/", "/run/media/me/Windows"]);
+        let said = |found: &[&str], others: &[Warning]| {
+            let entries = found.iter().map(|path| Warning {
+                path: Some(RawPath::from_utf8(path)),
+                ..Warning::new("unreadable-entry", "Invalid argument")
+            });
+            let completeness = ScanCompleteness {
+                warnings: entries.chain(others.iter().cloned()).collect(),
+                ..ScanCompleteness::default()
+            };
+            unreadable_entries(&completeness, &roots)
+        };
+        let (one, two) = ("/run/media/me/Windows/a", "/run/media/me/Windows/b/c");
+        assert_eq!(
+            said(&[], &[Warning::new("inaccessible-directory", "")]),
+            None
+        );
+        assert_eq!(
+            said(&[one], &[]).unwrap(),
+            "1 item on Windows could not be read: the disk reported an error."
+        );
+        assert!(
+            said(&[one, two], &[])
+                .unwrap()
+                .starts_with("2 items on Windows could")
+        );
+        assert!(
+            said(&[one, "/etc/x"], &[])
+                .unwrap()
+                .starts_with("2 items could")
+        );
+        let truncated = "9 further 'unreadable-entry' warnings were counted but not listed.";
+        assert!(
+            said(&[one], &[Warning::new("warnings-truncated", truncated)])
+                .unwrap()
+                .starts_with("At least 1 item on Windows")
+        );
+    }
+
+    #[test]
     fn cancellation_and_denied_directories_are_the_warnings_shown_first() {
         let completeness = ScanCompleteness {
             warnings: [
                 "symlink-not-followed",
+                "unreadable-entry",
                 "inaccessible-directory",
                 "cancelled",
             ]
@@ -337,6 +413,7 @@ mod tests {
             [
                 "cancelled",
                 "inaccessible-directory",
+                "unreadable-entry",
                 "symlink-not-followed"
             ]
         );

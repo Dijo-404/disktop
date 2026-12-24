@@ -1135,6 +1135,21 @@ pub(crate) mod tests {
             &["12 directories could not be read, even as administrator."],
         );
         let snapshot = state.explore.snapshot.as_mut().unwrap();
+        snapshot.completeness.inaccessible_directories = 0;
+        snapshot.scope.roots = vec![path("/run/media/me/Windows-SSD")];
+        snapshot.completeness.warnings = vec![
+            Warning {
+                path: Some(path("/run/media/me/Windows-SSD/Temp/a.tmp")),
+                ..Warning::new("unreadable-entry", "Invalid argument")
+            };
+            25
+        ];
+        assert_shows(
+            &state,
+            (80, 24),
+            &["25 items on Windows-SSD could not be read: the disk reported an error."],
+        );
+        let snapshot = state.explore.snapshot.as_mut().unwrap();
         snapshot.completeness.warnings = vec![Warning::new("cancelled", "Stopped.")];
         assert_shows(
             &state,

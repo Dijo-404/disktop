@@ -1,4 +1,6 @@
-use disktop_app::scan::{ScanOutcome, ScanOverrides, ScanProgress, ScanSummary};
+use disktop_app::scan::{
+    ScanOutcome, ScanOverrides, ScanProgress, ScanSummary, unreadable_entries,
+};
 use disktop_app::snapshots::RecordedScope;
 use disktop_core::CancelToken;
 use disktop_core::domain::models::{CapabilityStatus, VolumeState};
@@ -91,7 +93,7 @@ impl Controller {
             self.state.notify(text, Tone::Info);
         } else if unread == 0 {
             self.state.notify(
-                "This scan read every directory it reached; nothing needs administrator access.",
+                "No directory refused this scan, so administrator access would add nothing.",
                 Tone::Info,
             );
         } else {
@@ -239,10 +241,16 @@ impl Controller {
             );
             (text, Tone::Warn)
         } else {
-            let gap = completeness.warnings.first().map_or_else(
-                || "some directories could not be read".to_owned(),
-                |warning| warning.message.trim_end_matches('.').to_owned(),
-            );
+            let gap = unreadable_entries(completeness, &summary.roots)
+                .filter(|_| unread == 0)
+                .or_else(|| {
+                    completeness
+                        .warnings
+                        .first()
+                        .map(|warning| warning.message.clone())
+                })
+                .unwrap_or_else(|| "some directories could not be read".into());
+            let gap = gap.trim_end_matches('.');
             (format!("Scanned with gaps: {gap}."), Tone::Warn)
         };
         self.state.notify(text, tone);

@@ -353,7 +353,7 @@ impl<'a> Walk<'a> {
         let directory = match Directory::from_descriptor(descriptor) {
             Ok(directory) => directory,
             Err(error) => {
-                self.note_inaccessible(path, &error);
+                self.note_error(path, "directory", &error);
                 return Ok(());
             }
         };
@@ -412,7 +412,7 @@ impl<'a> Walk<'a> {
                     if moved(&error) {
                         self.note_churn(&path, &error);
                     } else {
-                        self.note_inaccessible(&path, &error);
+                        self.note_error(&path, "directory", &error);
                     }
                     self.close_frame(stack)?;
                     continue;
@@ -475,7 +475,7 @@ impl<'a> Walk<'a> {
                         let refusal = io::Error::from_raw_os_error(libc::EXDEV);
                         self.note_refusal(&path, mount, &refusal);
                     } else {
-                        self.note_unread(&path, format!("The entry could not be read: {error}"));
+                        self.note_error(&path, "entry", &error);
                     }
                     continue;
                 }
@@ -814,7 +814,7 @@ impl<'a> Walk<'a> {
                 );
             }
             _ if moved(error) => self.note_churn(path, error),
-            _ => self.note_inaccessible(path, error),
+            _ => self.note_error(path, "directory", error),
         }
     }
 
@@ -827,8 +827,14 @@ impl<'a> Walk<'a> {
         );
     }
 
-    fn note_inaccessible(&mut self, path: &[u8], error: &io::Error) {
-        self.note_unread(path, format!("The directory could not be read: {error}"));
+    fn note_error(&mut self, path: &[u8], what: &str, error: &io::Error) {
+        let message = format!("The {what} could not be read: {error}");
+        if denied(error) {
+            self.note_unread(path, message);
+        } else {
+            self.totals.complete = false;
+            self.warn("unreadable-entry", message, Some(path.to_vec()));
+        }
     }
 
     fn note_unread(&mut self, path: &[u8], message: String) {
@@ -1462,7 +1468,8 @@ mod tests {
         }];
         walk.descend(&mut stack).unwrap();
         assert!(!walk.totals.complete);
-        assert_eq!(walk.totals.inaccessible_directories, 1);
+        assert_eq!(walk.totals.inaccessible_directories, 0);
+        assert_eq!(walk.totals.warnings[0].code, "unreadable-entry");
         assert_eq!(sink.children[&id], None);
         assert_eq!(sink.reasons[&b"half"[..]], NotEntered::Error);
     }
@@ -1523,6 +1530,26 @@ mod tests {
         assert!(ordinary.0.warnings.is_empty());
         assert_eq!(files(&chosen.1), 3);
         assert!(chosen.0.warnings.is_empty());
+    }
+
+    #[test]
+    fn only_a_refused_permission_counts_as_an_inaccessible_directory() {
+        for (code, counted, warning) in [
+            (libc::EACCES, 1, "inaccessible-directory"),
+            (libc::EPERM, 1, "inaccessible-directory"),
+            (libc::EINVAL, 0, "unreadable-entry"),
+            (libc::EIO, 0, "unreadable-entry"),
+        ] {
+            let options = options(std::path::Path::new("/"));
+            let mut sink = Collector::default();
+            let cancelled = AtomicBool::new(false);
+            let mut walk = Walk::new(&options, &mut sink, &cancelled);
+            let error = io::Error::from_raw_os_error(code);
+            walk.note_error(b"/a", "entry", &error);
+            assert_eq!(walk.totals.inaccessible_directories, counted, "{error}");
+            assert_eq!(walk.totals.warnings[0].code, warning);
+            assert!(!walk.totals.complete);
+        }
     }
 
     #[test]
