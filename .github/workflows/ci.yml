@@ -155,6 +155,7 @@ jobs:
       - name: Require the budget
         env:
           DISKTOP_REQUIRE_RELEASE_BENCHMARK: '1'
+          DISKTOP_BENCH_ENTRIES: '400000'
         run: node --test tests/performance/*.test.mjs
 
   filesystem-faults:
