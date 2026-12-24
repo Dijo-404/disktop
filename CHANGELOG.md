@@ -44,8 +44,14 @@ Open gates are in [PLAN.md](https://github.com/Dijo-404/disktop/blob/main/PLAN.m
 
 - The separate `du` measurement, and the `elevated` fields in scan and report JSON.
 
+### Security
+
+- The bundled SQLite (now 3.55.0) and zstd (now 1.6.0), and the `serde_json` and `rustix`
+  crates, are updated past the RustSec advisories against the versions in `1.0.0`.
+
 ### Fixed
 
+- `disktop scan` warns when `config.toml` has an error and was not applied.
 - A directory you can list but not enter is reported as unreadable, not as changed.
 - A scan whose starting directory cannot be opened now shows that directory as unknown.
 - A link whose target cannot be checked is no longer reported as broken.

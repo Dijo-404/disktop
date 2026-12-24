@@ -73,6 +73,7 @@ Each one is a module in `crates/providers/src/`: `dev/`, `caches/`, `storage/`, 
 
 | Provider id | What it reads |
 | --- | --- |
+| `rules` | Your own `[[rules]]` from `config.toml`, matched against a stored scan. See [below](#cleanup-rules-somebody-wrote-themselves). |
 | `dev.conda` | conda and mamba prefixes, their environments, and the package cache. A `conda-meta` directory is the proof; a directory under `envs` without one is somebody's notes. |
 | `dev.python-envs` | Virtual environments in the collection directories and, through a stored scan, inside projects. `pyvenv.cfg` is the proof. |
 | `dev.pyenv` | Interpreters pyenv built, with the one `~/.pyenv/version` names marked in use. |
@@ -96,15 +97,15 @@ Each one is a module in `crates/providers/src/`: `dev/`, `caches/`, `storage/`, 
 | `diagnostic.smart` | Each disk's own health report. |
 | `diagnostic.windows-subsystem` | Under WSL, what the default excludes leave out and how to scan it; no cleanup is proposed. |
 | `diagnostic.per-user` | Owner totals from the stored scan index. `disktop explore PATH --owners` answers the same question for any scanned path. |
-| `managers` | What package and container managers can clean, from the adapters in `crates/platform/src/managers/`: one finding per proposal, carrying the exact command a plan would run. Spans the `package-cache`, `log`, `installed-app`, `container-data`, `old-kernel`, `temporary`, and `crash-dump` categories. A denied manager makes the result incomplete; an absent one does not. |
+| `managers` | What package and container managers can clean, from the adapters in `crates/platform/src/managers/`: one finding per proposal, carrying the command a plan would run, shortened when there are more than three. Spans the `package-cache`, `log`, `installed-app`, `container-data`, `old-kernel`, `temporary`, and `crash-dump` categories. A denied manager makes the result incomplete; an absent one does not. |
 
 ### What a detector may not do
 
 No provider traverses a tree, runs a command directly, or deletes anything. The
 crate graph keeps it that way: `disktop-providers` depends on `disktop-core` alone, so
 the engine and the adapters are out of its reach, and a provider gets every service
-through a port in `crates/core/src/ports/`. The standard library stays reachable, so a
-review still rejects `std::fs` changes and `std::process` in this crate. A provider
+through a port in `crates/core/src/ports/`. The standard library stays reachable, so
+`crates/core/tests/layering.rs` fails when this crate names `std::fs` or `std::process`. A provider
 names paths and the application service measures them through the `FootprintPort`.
 Commands go through the `ToolPort`, whose allowlist in `crates/platform/src/tools.rs`
 is the whole set
@@ -119,7 +120,7 @@ A detector that could not look says so. `missing-tool` and the `unsupported-*`
 states leave the run complete, because the feature is genuinely absent on this
 machine. `permission-denied` does not: the data is there and Disktop could not
 read it, so the whole result is incomplete and `disktop clean` exits `3`. A
-detector that throws is reported and skipped rather than ending the run, and
+detector that returns an error is reported and skipped rather than ending the run, and
 its report carries `ran: false` so it is never mistaken for one that looked
 and found nothing.
 

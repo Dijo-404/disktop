@@ -74,9 +74,11 @@ root, and it cannot name a shared container root either — `/home`, `/tmp`, `/v
 `/mnt`, `/media`, `/run/media` — because allowing `/home` would otherwise reach every
 other account on the machine. An allowed root is the scope of cleanup, never a target
 itself, so widening the allowlist cannot turn a whole root into one selection. An unknown
-key or section is an error, and a key that would become an object's prototype is refused
-at the parser, so a misspelling cannot disable a guard by leaving it at a default the user
-believes they changed. Every integer setting is bounded, so a typo cannot make a reviewed
+key or section is an error, and then none of the file is applied: Disktop runs with its
+built-in defaults. So one typo also undoes a stricter setting such as
+`administrator = "never"`. The dashboard, `devices`, `scan`, `alerts check`, `clean` and
+`report` say so with the warning `config-not-applied`; other commands, such as `explore`,
+do not. Every integer setting is bounded, so a typo cannot make a reviewed
 plan effectively never expire. There is no `--force` for a protected path.
 
 The policy works on path bytes and cannot see ownership, so a root the user configures
@@ -172,7 +174,7 @@ administrator scan, `sudo` runs the replacement as root.** Installs with `npx`, 
   the password, so Disktop is a clear target.
 
 To avoid it, install Disktop where only root can write, set `administrator = "never"` under
-`[scan]`, use `--no-sudo`, or press Esc at the prompt. Disktop accepts this risk so that a
+`[scan]`, use `--no-sudo`, or decline the password prompt. Disktop accepts this risk so that a
 complete scan works for ordinary installs.
 [ADR 0008](adr/0008-native-rust-and-administrator-scans.md) lists the alternatives.
 

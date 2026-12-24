@@ -15,11 +15,11 @@ Read [PLAN.md](PLAN.md) for scope and open gates,
   and that later verification succeeded. Never move `v1.0.0`, rebuild its artifact, or
   publish that version again. It was TypeScript with a Rust helper; that source is only at
   the tag.
-- **The GitHub Packages mirror `@dijo-404/disktop@1.0.0` is not a rebuild.**
-  `scripts/mirror-github-package.mjs` takes the published npm tarball, changes only its
-  package name, and proves the rest unchanged.
-  `.github/workflows/mirror-github-packages.yml` published it once, behind the protected
-  `npm-publish` environment. Do not run it again.
+- **The GitHub Packages mirror `@dijo-404/disktop@1.0.0` is not a rebuild.** It is the
+  published npm tarball with only its package name changed. It was published once, and the
+  workflow and script that did it are removed. The
+  [release record](docs/release-readiness.md#github-packages-mirror) links them. Do not
+  publish it again.
 - **`2.0.0` is in development and not released.** Do not claim a test, platform or
   publication result for it that you have not seen. Evidence from `1.0.0` does not carry
   over.
@@ -41,15 +41,15 @@ Read [PLAN.md](PLAN.md) for scope and open gates,
 | `crates/core` | Domain types, policy, and the ports. No I/O. | nothing of ours |
 | `crates/app` | Use cases and report renderers. | core |
 | `crates/storage` | Config, XDG paths, plans, snapshots, report files. | core |
-| `crates/platform` | Linux adapters: inventory, managers, `sudo`, the engine client. | core |
+| `crates/platform` | Linux adapters: inventory, managers, `sudo`, the engine client. | core, storage |
 | `crates/providers` | Detectors that return findings. | core |
 | `crates/engine` | Tree walk, index, hashing, file changes, the journal. | core |
 | `crates/tui` | The full-screen interface. | core, app |
 | `crates/cli` | The executable, the commands, the composition root. | all |
 
 - The crate graph is the layering. Never add a dependency to get around it. What Cargo
-  cannot see, review enforces: `core`, `app`, `providers` and `tui` start no process and
-  change no file.
+  cannot see, `crates/core/tests/layering.rs` and review enforce: `core`, `app`,
+  `providers` and `tui` start no process and change no file.
 - `crates/cli/src/composition.rs` is the only place that builds an adapter. Everything else
   receives its services as arguments.
 - The engine is the same executable started as `disktop __engine`. It speaks JSON Lines

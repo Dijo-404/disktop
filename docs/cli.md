@@ -23,7 +23,7 @@ is not in the help and takes no input from people.
 | `disktop explore [PATH] [--json]` | One page of `PATH` and everything below it, from the most recent scan covering it. `--sort`, `--order`, `--kind`, `--min-size`, `--max-size`, `--ext`, `--name`, `--older-than DAYS`, `--limit`, `--cursor`, `--type-totals`, `--owners`. A cursor from an earlier scan can be refused as an input error; start the listing again without it. |
 | `disktop snapshots list\|diff [--json]` | Lists saved snapshots, or compares two of them (`--from`, `--to`; the two most recent by default). |
 | `disktop clean [--json]` | Lists what every detector found, and changes nothing. `--dry-run` is accepted and redundant. `--category CATEGORY` narrows the list, `--limit COUNT` shortens it, and `--no-sizes` skips footprint measurement; known stat or manager-reported sizes remain available. |
-| `disktop clean plan [FINDING_ID] [--path PATH] [--operation trash\|permanent\|empty-trash\|move\|compress\|hardlink\|manager] [--json]` | Reviews one finding or path into a stored, expiring plan. Changes nothing. `--operation empty-trash` needs no subject and can name only this user's own Trash. A `managers:` finding is planned as a manager action without naming the operation. |
+| `disktop clean plan [FINDING_ID] [--path PATH] [--operation trash\|permanent\|empty-trash\|move\|compress\|hardlink\|manager] [--destination PATH] [--source trash\|permanent] [--replace PATH] [--keep-path PATH] [--json]` | Reviews one finding or path into a stored, expiring plan. Changes nothing. `--operation empty-trash` needs no subject and can name only this user's own Trash. A `managers:` finding is planned as a manager action without naming the operation. |
 | `disktop clean apply PLAN_ID --yes [--permanent] [--json]` | Applies an already-reviewed plan, revalidating every item against the identity the plan recorded. |
 | `disktop history [--cursor CURSOR] [--limit COUNT] [--json]` | The durable action journal, newest first, with interrupted records resolved as it is read. A cursor the journal did not issue is an input error. A record lists at most 1000 of its items and says how many it left out in `itemsOmitted`; its counts still cover every item, and `undo` reads the whole record. |
 | `disktop timer install\|uninstall [--json]` | The opt-in hourly systemd user timer that runs only `alerts check --notify`. |
@@ -85,6 +85,8 @@ ordinary nested subvolume is counted. To see the size of a snapshot, scan it on 
 `scan.excludes` in [config.example.toml](config.example.toml) lists the paths a scan leaves
 out. An exclude that is the path you scan, or that contains it, does not apply to that
 scan. `/run` is excluded by default, and `disktop scan /run/media/you/disk` still works.
+Disktop's own cache directory, normally `~/.cache/disktop`, is always added to the list,
+even when the setting is empty.
 
 On WSL, `/mnt/c` and `/mnt/wsl` are excluded by default too, so a scan of `/` leaves them
 out. Name the path to scan it: `disktop scan /mnt/c/path/to/test-directory --json`. To
@@ -150,7 +152,8 @@ disktop explore [PATH] --sort allocated --min-size 1GiB --ext log --json
 disktop find duplicates|stale|empty|broken [--path PATH] --json
 disktop snapshots list|diff --json
 disktop clean --dry-run --json
-disktop clean plan FINDING_ID --operation trash|permanent|move|compress|hardlink --json
+disktop clean plan FINDING_ID --operation trash|permanent|hardlink --json
+disktop clean plan FINDING_ID --operation move|compress --source trash|permanent [--destination PATH] --json
 disktop clean plan --path PATH --operation trash --json
 disktop clean apply PLAN_ID --yes --json
 disktop clean apply PLAN_ID --yes --permanent --json
@@ -223,10 +226,10 @@ JSON still learns that what was reviewed is not what happened.
 `--operation move` and `--operation compress` fix two more things that apply time may
 not change: `--destination PATH`, the directory the output is published into, and
 `--source trash|permanent`, what becomes of the original once that output is verified.
-A move has to name a destination — "somewhere else" is the whole point of one and
-there is no disk Disktop may pick on somebody's behalf — while a compress publishes
-beside the source unless told otherwise. A move onto the source's own filesystem is
-refused: it frees nothing, and `mv` already does it.
+`--source` is required for both; there is no default. A move also has to name a
+destination: "somewhere else" is the whole point of one and there is no disk Disktop may
+pick on somebody's behalf. A compress publishes beside the source unless told otherwise. A
+move onto the source's own filesystem is refused: it frees nothing, and `mv` already does it.
 
 A destination is judged by its own policy rather than by the one that bounds what
 Disktop may remove, because a cross-disk move means writing outside the user's roots by
@@ -237,8 +240,9 @@ roots, the shared container roots themselves, and Trash and Disktop's own state.
 `--operation hardlink` replaces one copy of a file with a second name for another copy,
 freeing the replaced copy's bytes. It is irreversible, so it needs `--permanent` at apply
 time like any other irreversible plan. From an explicit path it takes a pair: `--path` is
-the copy that survives and `--replace PATH` is the copy that becomes a name for it. The
-plan records which one is kept rather than leaving it to the order of its entries. Before
+the copy that survives and `--replace PATH` is the copy that becomes a name for it.
+`--keep-path PATH` names the surviving copy explicitly and overrides that order. It must be
+one of the files the plan covers; without it the first one is kept. The plan records which one is kept rather than leaving it to the order of its entries. Before
 anything is linked, the engine reads both files in full and refuses unless they hold
 exactly the same bytes, and refuses again if their owner, group, or permissions differ —
 one inode has one set of those, and linking would silently change the replaced file's.
@@ -321,7 +325,7 @@ time, which is when a file's contents last changed; nothing here reads an access
 because no column in the index holds one and on a `relatime` or `noatime` mount it
 would not mean what a reader would take it to mean. When copies share a timestamp the
 first path in byte order is kept and the decision says `arbitrary: true` rather than
-presenting a coin toss as a judgement. `--keep in-path PATH` requires `--keep-under`
+presenting a coin toss as a judgement. `--keep in-path` requires `--keep-under PATH`
 and keeps the single copy under that directory; if no copy is there, or more than one
 is, the group is reported `undecidable` with its reason and contributes nothing to the
 reclaimable total. It never falls back to another rule — somebody who asked to keep
@@ -587,8 +591,9 @@ A `statfs` that does not answer within five seconds — a hard NFS mount whose s
 ## Manager actions
 
 `disktop clean` lists what package and container managers can clean, as findings whose
-id starts with `managers:` and whose `managerScope` is the exact command line they would
-run. `disktop clean plan managers:<action>` asks the manager again, now, and stores a
+id starts with `managers:` and whose `managerScope` shows the command line they would
+run. More than three commands are shortened to the first one and a count, and a finding with
+no command, such as the named volumes, has an empty one. The plan holds every command. `disktop clean plan managers:<action>` asks the manager again, now, and stores a
 plan holding the action, its items, and its parameters. The command is derived from
 those by a fixed template every time the plan is read, so an edited plan file cannot
 name a different program or option, and the plan's JSON shows the derived argument
@@ -690,8 +695,8 @@ The filter after `/` is words (the name contains them), `ext:log` or `.log`, `>1
 
 A review shows what will happen, the items and sizes, whether it can be undone, every
 warning, and the exact commands of a manager action. `y` continues with a reversible plan;
-an irreversible one needs `yes` typed and Enter. `o` offers another operation: Trash, a move
-to another disk, a compression, permanent removal, or a hardlink for one copy of a duplicate.
+an irreversible one needs `yes` typed and Enter. On a reversible plan `o` offers another
+operation: Trash, a move to another disk, a compression, permanent removal, or a hardlink for one copy of a duplicate.
 A copy in a duplicate group is never offered plain permanent removal.
 
 A move or a compression first asks for the directory its output goes into: absolute, or `~/`

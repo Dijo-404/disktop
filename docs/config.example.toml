@@ -1,7 +1,8 @@
 # Disktop configuration. Copy to $XDG_CONFIG_HOME/disktop/config.toml
 # (or ~/.config/disktop/config.toml) and change only what you need; every
-# omitted setting keeps its default. An unknown or misspelled key is an error
-# rather than a silently ignored line, so a typo cannot disable a guard.
+# omitted setting keeps its default. An unknown or misspelled key is an error, and
+# then the whole file is ignored and the defaults apply. `disktop devices` and
+# `disktop scan` warn when that happens.
 #
 # Supported syntax is a subset of TOML: tables, bare keys, double-quoted
 # strings, integers, booleans, and single-line arrays.
