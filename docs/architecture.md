@@ -49,9 +49,11 @@ units safely.
 not list. So a detector cannot reach the engine, and the TUI cannot reach a Linux adapter.
 In `1.0.0` ESLint rules did this job.
 
-The graph has a limit: every crate can use the standard library. `crates/core/tests/layering.rs` fails when shipped code in `core`, `app`, `providers`, `tui`
-or a command names `std::fs`, `std::process` or `std::net`, or when a crate other than `cli`
-gains a dependency on another Disktop crate. It matches text, so review still matters.
+The graph has a limit: every crate can use the standard library.
+`crates/core/tests/layering.rs` fails when shipped code in `core`, `app`, `providers`,
+`tui` or a command names `std::fs`, `std::process` or `std::net`, or when a crate other
+than `cli` gains a dependency on another Disktop crate. It matches text, so review still
+matters.
 
 `crates/cli/src/composition.rs` builds the adapters and passes them to everything else.
 Nothing else builds one. That is what stops a screen or a command from quietly using

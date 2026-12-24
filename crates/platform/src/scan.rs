@@ -385,7 +385,7 @@ mod tests {
         for (code, message) in [
             (
                 "unknown-request",
-                "That scan is not in the index. It may have been pruned; run a new scan.",
+                "That scan is not in the index. It may have been pruned, or made by an earlier version of Disktop; run a new scan.",
             ),
             (
                 "invalid-arguments",

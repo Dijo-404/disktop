@@ -72,25 +72,25 @@ node scripts/build-release.mjs --clean
 
 Create destructive test trees under isolated temporary directories. Never aim cleanup tests at a developer's home, the CI runner home, or a real system cache. Use mount namespaces or VMs for bind mounts, symlink races, and privileged manager behavior. Test odd byte filenames, hardlinks, sparse files, permission failures, interruptions, and journal recovery for affected code. The Ubuntu, Fedora, and Arch CI container jobs are smoke checks of the build, the terminal tests, and the packed package; they are not a substitute for the host and VM checks in the support matrix.
 
-`node tests/support/managers-disposable.mjs apt` runs the real privileged
-package-cache gate in a disposable Ubuntu/Fedora/Arch container. It mounts the repository
-and the executable (`DISKTOP_BIN`, or `target/debug/disktop`) read-only, certifies a
-fixture-only cache and grants the ordinary account sudo for the one fixed command. It verifies the reviewed
-plan, durable journal, live removal and unchanged package database/sentinel. Docker is
-required. Never enable `DISKTOP_TEST_REAL_MANAGER` directly on a host; the integration
-test refuses that environment. CI and publication require all three enabled gates;
-wrapper interrupt/cleanup tests use a non-mutating Docker fixture.
-Run the same command with `dnf` and `pacman` in place of `apt` for the other managers.
+`node tests/support/managers-disposable.mjs apt` runs the real privileged package-cache
+gate in a disposable Ubuntu/Fedora/Arch container. It mounts the repository and the
+executable (`DISKTOP_BIN`, or `target/debug/disktop`) read-only, certifies a fixture-only
+cache and grants the ordinary account sudo for the one fixed command. It verifies the
+reviewed plan, durable journal, live removal and unchanged package database/sentinel.
+Docker is required. Never enable `DISKTOP_TEST_REAL_MANAGER` directly on a host; the
+integration test refuses that environment. CI and publication require all three enabled
+gates; wrapper interrupt/cleanup tests use a non-mutating Docker fixture. Run the same
+command with `dnf` and `pacman` in place of `apt` for the other managers.
 
-Keep read-only fixtures independent of host state too. The swap detector's
-unit tests answer path questions from an in-memory tree, so `/swapfile` on a runner cannot
-become a fixture finding. The terminal scan-interruption test uses a temporary tree and `--throttle 1`
-to keep the real engine running until Ctrl+C arrives, including release builds in
-minimal containers where `/usr` can be scanned before the key is sent.
-Live inventory tests allow documented warnings about unreadable mounts while still
-rejecting broken-pipe errors and stack traces when an output reader exits early.
-The distro jobs also run Disktop as root. It then requires an install that root owns, and it
-refuses to run from a checkout that another account owns.
+Keep read-only fixtures independent of host state too. The swap detector's unit tests
+answer path questions from an in-memory tree, so `/swapfile` on a runner cannot become a
+fixture finding. The terminal scan-interruption test uses a temporary tree and `--throttle
+1` to keep the real engine running until Ctrl+C arrives, including release builds in
+minimal containers where `/usr` can be scanned before the key is sent. Live inventory tests
+allow documented warnings about unreadable mounts while still rejecting broken-pipe errors
+and stack traces when an output reader exits early. The distro jobs also run Disktop as
+root. It then requires an install that root owns, and it refuses to run from a checkout
+that another account owns.
 
 Filesystem fault tests create private mount namespaces and disposable tmpfs filesystems.
 They test full destinations, full journals, read-only sources and cross-device moves

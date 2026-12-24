@@ -22,7 +22,8 @@ engine.
   accepts only `hello`, `scan`, and `cancel`. Only a client that already runs as root
   sends the field, because the engine it starts is not a reader.
 - `query-index` returns one bounded page of index rows plus an optional opaque cursor and
-  optional totals per extension and per owner, at most 64 of each. There is no request shape that asks for the whole tree.
+  optional totals per extension and per owner, at most 64 of each. There is no request
+  shape that asks for the whole tree.
 - Requests and events are closed to unknown fields, and `requestId` is restricted to an
   alphabet that is safe to echo into logs. It is null only on an event the engine could
   not correlate.

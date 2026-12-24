@@ -19,7 +19,7 @@ use disktop_core::domain::models::{
 use disktop_core::domain::paths::sanitize_text;
 pub use disktop_core::domain::sizes::Units;
 use disktop_core::domain::sizes::{format_bytes, used_percent_of_inodes, used_percent_of_space};
-use disktop_core::ports::actions::{ItemOutcome, JournalRecord, JournalState};
+use disktop_core::ports::actions::{ItemOutcome, JournalRecord};
 use disktop_core::ports::scan::{Accounting, TypeTotal};
 use disktop_core::ports::snapshots::SnapshotSummary;
 use std::cmp::Ordering;
@@ -725,13 +725,6 @@ pub fn history_lines(records: &[JournalRecord], units: Units) -> Vec<String> {
     records
         .iter()
         .flat_map(|record| {
-            let restorable = matches!(
-                record.operation.as_str(),
-                "trash" | "copy-move" | "compress"
-            ) && (record.items_omitted.unwrap_or(0) > 0
-                || record.items.iter().any(|item| {
-                    item.outcome == ItemOutcome::Completed && item.destination.is_some()
-                }));
             let mut lines = vec![format!(
                 "{}  {:<12} {:<10} {:>12} to Trash  {}{}",
                 record.started_at,
@@ -739,7 +732,7 @@ pub fn history_lines(records: &[JournalRecord], units: Units) -> Vec<String> {
                 record.state.as_str(),
                 format_bytes(record.bytes_moved_to_trash, units),
                 record.id,
-                if restorable && record.state != JournalState::Uncertain {
+                if record.can_undo(records) {
                     "  undo available"
                 } else {
                     ""
@@ -762,7 +755,7 @@ mod tests {
     use disktop_core::domain::models::NotEntered;
     use disktop_core::domain::models::{Capability, CapabilityStatus};
     use disktop_core::domain::time::Timestamp;
-    use disktop_core::ports::actions::JournalItem;
+    use disktop_core::ports::actions::{JournalItem, JournalState};
 
     const HOSTILE: &str = "report\u{1b}[2J\u{1b}[3J\u{1b}[H\u{7} and \u{202e}evil\u{9b}2K";
 
@@ -972,6 +965,29 @@ mod tests {
         );
         record.state = JournalState::Uncertain;
         assert!(!history_lines(&[record], Units::Iec)[0].contains("undo available"));
+    }
+
+    #[test]
+    fn history_does_not_offer_to_undo_what_was_already_put_back() {
+        let mut trashed = record();
+        trashed.items = vec![JournalItem {
+            path: RawPath::from_utf8("/a"),
+            destination: Some(RawPath::from_utf8("/trash/files/a")),
+            outcome: ItemOutcome::Completed,
+            message: None,
+            bytes: 1,
+        }];
+        let restored = JournalRecord {
+            id: "journal-2".into(),
+            operation: "restore".into(),
+            ..trashed.clone()
+        };
+        let offered = |records: &[JournalRecord]| {
+            let lines = history_lines(records, Units::Iec);
+            lines.iter().any(|line| line.ends_with("undo available"))
+        };
+        assert!(offered(std::slice::from_ref(&trashed)));
+        assert!(!offered(&[restored, trashed]));
     }
 
     #[test]
