@@ -112,7 +112,7 @@ jobs:
           install -D vendor/bin/disktop-linux-x64-gnu target/debug/disktop
           install -D vendor/bin/disktop-linux-x64-gnu target/release/disktop
       - name: Require the memory and latency budget
-        run: DISKTOP_REQUIRE_RELEASE_BENCHMARK=1 node --test tests/performance/*.test.mjs
+        run: DISKTOP_REQUIRE_RELEASE_BENCHMARK=1 DISKTOP_BENCH_ENTRIES=400000 node --test tests/performance/*.test.mjs
       - name: Require full-disk, full-journal, read-only and cross-device safety
         run: >-
           docker run --rm --cap-add SYS_ADMIN

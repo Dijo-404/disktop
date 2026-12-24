@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { test } from "node:test";
 import { createLargeFixture } from "../fixtures/generate.mjs";
 import { BINARY, disktop, encode, engine, highWater, isolated, temporaryDirectory } from "../support/binary.mjs";
-import { LARGE, MEBIBYTE, PATIENCE, timingsAreBinding } from "../support/budget.mjs";
+import { LARGE, MEBIBYTE, OUTLASTS_PROGRESS_INTERVAL, PATIENCE, timingsAreBinding } from "../support/budget.mjs";
 
 const SMALL = Math.max(2_000, Math.round(LARGE / 10));
 
@@ -62,13 +62,15 @@ test("the engine reports progress quickly and stays inside its own budget", { ti
       roots: [encode(fixture.root)], crossFilesystems: false, excludes: [], accounting: "allocated",
       indexDirectory: encode(temporaryDirectory("bench")),
     }, (event) => { if (event.event === "progress") firstProgress ??= performance.now() - started; });
+    const finished = performance.now() - started;
     peak = Math.max(peak, highWater(session.pid) ?? 0);
     assert.equal(scan.event, "complete", JSON.stringify(scan.error));
     assert.equal(scan.result.complete, true, JSON.stringify(scan.result.warnings));
-    context.diagnostic(`first progress ${firstProgress?.toFixed(0) ?? "n/a"} ms, peak RSS ${(peak / MEBIBYTE).toFixed(1)} MiB`);
+    context.diagnostic(`first progress ${firstProgress?.toFixed(0) ?? "n/a"} ms, finished ${finished.toFixed(0)} ms, peak RSS ${(peak / MEBIBYTE).toFixed(1)} MiB`);
     assert.ok(peak < 512 * MEBIBYTE, `engine peak RSS ${peak} exceeds 512 MiB`);
-    if (LARGE >= 4096) assert.notEqual(firstProgress, undefined, "the scan never reported progress");
-    if (timingsAreBinding && firstProgress !== undefined) assert.ok(firstProgress < 2_000, `first progress took ${firstProgress.toFixed(0)} ms`);
+    if (LARGE >= OUTLASTS_PROGRESS_INTERVAL) assert.notEqual(firstProgress, undefined, "the scan never reported progress");
+    const firstSign = firstProgress ?? finished;
+    if (timingsAreBinding) assert.ok(firstSign < 2_000, `the first progress or result took ${firstSign.toFixed(0)} ms`);
   } finally {
     clearInterval(sample);
     await session.close();
