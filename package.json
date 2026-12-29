@@ -58,7 +58,7 @@
     "prepublishOnly": "node scripts/prepublish-guard.mjs"
   },
   "devDependencies": {
-    "ajv": "8.20.0"
+    "ajv": "8.21.0"
   },
   "os": [
     "linux"
